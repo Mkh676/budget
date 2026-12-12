@@ -53,6 +53,16 @@
   .trip-figures > div { display: flex; flex-direction: column; gap: 4px; }
   .trip-big { font-family: var(--font-display); font-size: 56px; font-weight: 800; line-height: 0.95; letter-spacing: -0.02em; }
   .trip-budget-input { width: 90px; margin-left: 6px; }
+  .bank-body { padding: 18px 22px; display: grid; gap: 14px; }
+  .bank-link { border: 1px solid var(--rule); border-radius: 14px; padding: 14px 16px; display: grid; gap: 10px; }
+  .bank-link-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
+  .bank-link-name { font-weight: 700; font-size: 16px; }
+  .bank-meta { font-size: 13px; color: var(--ink-soft); }
+  .bank-acc { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; padding-top: 10px; border-top: 1px solid var(--rule); }
+  .bank-acc select, .bank-acc input { font: inherit; font-size: 14px; padding: 6px 8px; border: 1px solid var(--rule); border-radius: 8px; background: var(--paper); color: var(--ink); }
+  .bank-msg { padding: 12px 16px; border-radius: 12px; border: 1px solid var(--rule); background: var(--paper); }
+  .bank-msg.err { border: 2px solid var(--red); }
+  @media (max-width: 720px) { .bank-acc { grid-template-columns: 1fr; } .bank-body { padding: 14px 16px; } }
   @media (max-width: 720px) { .trip-card { padding: 18px 16px; } .trip-name { font-size: 30px; } .trip-big { font-size: 42px; } .trip-figures { gap: 20px; } }
   .acc-form-err { font-size: 13px; color: var(--red); align-self: center; }
   .term-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 6px; }
@@ -459,6 +469,47 @@ const EN = {
   "Chargement…": "Loading…",
   "Chargement du budget…": "Loading the budget…",
   "Réessayer": "Try again",
+  "Banques": "Banks",
+  "Banque : {n} nouvelle(s) transaction(s)": "Bank: {n} new transaction(s)",
+  "Connexion à la banque annulée.": "Bank connection cancelled.",
+  "{bank} connectée : {n} compte(s). Choisissez ci-dessous le budget de chaque compte, puis « Synchroniser maintenant ».": "{bank} connected: {n} account(s). Choose each account's budget below, then \"Sync now\".",
+  "La connexion à la banque a échoué : {e}": "The bank connection failed: {e}",
+  "Connexion à la banque…": "Connecting to the bank…",
+  "jamais": "never",
+  "La connexion n'a pas pu démarrer : {e}": "The connection could not start: {e}",
+  "Aucun compte à synchroniser : choisissez d'abord le budget de chaque compte.": "No account to sync: choose each account's budget first.",
+  "Synchronisé : {n} nouvelle(s) opération(s) récupérée(s).": "Synced: {n} new transaction(s) fetched.",
+  "La banque ne donne pas l'historique complet : les opérations plus anciennes que 90 jours n'ont pas pu être récupérées.": "The bank doesn't give the full history: transactions older than 90 days could not be fetched.",
+  "Erreur pour {acc} : {e}": "Error for {acc}: {e}",
+  "La synchronisation a échoué : {e}": "Sync failed: {e}",
+  "Déconnecter {bank} ? Les transactions déjà ajoutées restent dans le budget.": "Disconnect {bank}? Transactions already added stay in the budget.",
+  "Compte": "Account",
+  "Récupéré jusqu'au {d}": "Fetched up to {d}",
+  "Pas encore synchronisé": "Not synced yet",
+  "Plus de connexion active : reconnectez la banque.": "No active connection: reconnect the bank.",
+  "Va dans": "Goes to",
+  "— Ne pas importer —": "— Don't import —",
+  "À partir du": "From",
+  "Banques connectées": "Connected banks",
+  "Synchronisation…": "Syncing…",
+  "↻ Synchroniser maintenant": "↻ Sync now",
+  "Les opérations des comptes connectés sont récupérées automatiquement chaque nuit, puis ajoutées au budget choisi pour chaque compte (avec vos règles de catégories). Une opération déjà présente — même importée d'un relevé CSV — n'est pas ajoutée deux fois. L'accès est en lecture seule et dure au plus 180 jours ; chaque titulaire connecte ses propres comptes.": "Transactions from connected accounts are fetched automatically every night, then added to the budget chosen for each account (with your category rules). A transaction already there — even imported from a CSV statement — is not added twice. Access is read-only and lasts at most 180 days; each account holder connects their own accounts.",
+  "Aucune banque connectée pour l'instant.": "No bank connected yet.",
+  "Connectée par {name}": "Connected by {name}",
+  "Dernière synchro : {d}": "Last sync: {d}",
+  "Accès expiré : reconnectez la banque.": "Access expired: reconnect the bank.",
+  "Accès valable jusqu'au {d} ({n} jours)": "Access valid until {d} ({n} days)",
+  "Dernière erreur : {e}": "Last error: {e}",
+  "Reconnecter": "Reconnect",
+  "Déconnecter": "Disconnect",
+  "Comptes sans connexion active": "Accounts without an active connection",
+  "Connecter une banque": "Connect a bank",
+  "Vous serez redirigé vers le site de votre banque pour vous identifier et autoriser l'accès, puis ramené ici. Pour un compte joint, une seule connexion suffit.": "You'll be taken to your bank's site to sign in and allow access, then brought back here. For a joint account, one connection is enough.",
+  "Redirection…": "Redirecting…",
+  "+ Connecter {bank}": "+ Connect {bank}",
+  "Autre banque…": "Other bank…",
+  "Autre banque… (chargement)": "Other bank… (loading)",
+  "Connecter": "Connect",
   "Ses {n} transaction(s) seront supprimées aussi (les mois ne changent pas).": "Its {n} transaction(s) will be deleted too (the months don't change).",
   "(Annulable avec « ↶ Annuler » tant que la page reste ouverte.)": "(Can be undone with \"↶ Undo\" while the page stays open.)",
   "{n} transaction(s) importée(s) dans « {trip} »": "{n} transaction(s) imported into \"{trip}\"",
@@ -1276,7 +1327,7 @@ function monthSortKey(m) { return (m.date && m.date.slice(0, 7)) || monthLabelTo
 // The month tab for today (local time). If it doesn't exist yet, the latest month before today.
 // "#depenses/<monthId>" -> { view: "depenses", key: monthId }; anything else -> home.
 function readPlaceFromUrl() {
-  const m = window.location.hash.match(/^#(accueil|depenses|epargne|vacances)(?:\/(.+))?$/);
+  const m = window.location.hash.match(/^#(accueil|depenses|epargne|vacances|banques)(?:\/(.+))?$/);
   if (!m) return { view: "home", key: null };
   return { view: m[1] === "accueil" ? "home" : m[1], key: m[2] ? decodeURIComponent(m[2]) : null };
 }
@@ -1618,7 +1669,7 @@ function HouseholdSetup({ session, onReady }) {
 }
 
 // ---------- Main budget tracker (shared, per household) ----------
-function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spaceBar, nameWords, moveTargets }) {
+function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spaceBar, nameWords, moveTargets, members, bankNotice }) {
   // space: { kind: "household" } or { kind: "member", userId, name } — whose budget this is.
   const budgetQuery = () => space.kind === "member"
     ? sb.from("member_budget").select("data, updated_at").eq("household_id", household.id).eq("user_id", space.userId)
@@ -1750,6 +1801,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
     const place = view === "depenses" && selectedMonth ? "#depenses/" + encodeURIComponent(selectedMonth)
       : view === "epargne" ? "#epargne" + (selectedAccount ? "/" + encodeURIComponent(selectedAccount) : "")
       : view === "vacances" ? "#vacances" + (selectedTrip ? "/" + encodeURIComponent(selectedTrip) : "")
+      : view === "banques" ? "#banques"
       : "#accueil";
     if (window.location.hash !== place) window.history.replaceState(null, "", window.location.pathname + window.location.search + place);
   }, [loaded, view, selectedMonth, selectedAccount, selectedTrip]);
@@ -1815,6 +1867,8 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
       lastSaved.current = { updatedAt: rows[0].updated_at, txCount };
       allowShrink.current = false;
       setSaveState("saved");
+      // Bank transactions added to this budget are now saved: don't offer them again.
+      if (bankToConsume.current.length) { const ids = bankToConsume.current; bankToConsume.current = []; markBankConsumed(ids); }
     }, 500);
     return () => clearTimeout(saveTimer.current);
   }, [rawCategories, months, income, savings, actuals, transactions, recurringFees, categoryRules, savingsAccounts, trips, loaded, saveNonce]);
@@ -2234,6 +2288,16 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
   const parseCsv = (text, targetMonth, ownTxs) => {
     const table = readBankCsv(text); // any bank's export: see readBankCsv()
     if (table.error) return table;
+    // Sign convention in the app: positive = money spent, negative = money
+    // received. The bank's sign is the opposite (negative = spent), so flip it.
+    return buildImportRows(table.rows.map((r) => ({ date: r.date, label: r.label, amount: -r.amount, bankCat: r.bankCat, bankParent: r.bankParent })), ownTxs);
+  };
+  // Turns bank lines ({ date, label, amount (+ = spent), bankCat?, bankRef? }) into
+  // categorized rows, each flagged `duplicate` when it is already in the budget.
+  // Lines from the bank connection carry a bankRef (account + bank reference): the same
+  // bankRef is never added twice, and a line already imported from a CSV statement
+  // (same amount, dates within 2 days) is not added again either.
+  const buildImportRows = (candidates, ownTxs) => {
 
     // Re-importing is always safe: a statement exported on the 10th and another
     // on the 28th overlap, and the overlap is skipped. Each file row is matched
@@ -2251,7 +2315,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
     const pool = [];
     for (const list of ownTxs ? [ownTxs] : months.map((m) => transactions[m.id] || [])) {
       for (const tx of list) {
-        pool.push({ sig: tx.importSig || signatureOf(tx), amount: Number(tx.amount) || 0, key: merchantKey(tx.label), day: dateToDayNumber(tx.date), claimed: false });
+        pool.push({ sig: tx.importSig || signatureOf(tx), amount: Number(tx.amount) || 0, key: merchantKey(tx.label), day: dateToDayNumber(tx.date), bankRef: tx.bankRef || "", claimed: false });
       }
     }
     const claimExact = (sig) => {
@@ -2266,13 +2330,22 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
       if (hit) hit.claimed = true;
       return !!hit;
     };
+    const knownRefs = new Set(pool.map((p) => p.bankRef).filter(Boolean));
+    // Bank labels differ from CSV labels, so a bank line matches a line that did not come
+    // from the bank connection on the amount alone, dates within 2 days.
+    const claimSameAmount = (c) => {
+      const day = dateToDayNumber(c.date);
+      if (day === null) return false;
+      const hit = pool.find((p) => !p.claimed && !p.bankRef && p.day !== null && Math.abs(p.day - day) <= 2 && Math.abs(p.amount - c.amount) < 0.005);
+      if (hit) hit.claimed = true;
+      return !!hit;
+    };
     const history = buildHistoryIndex();
 
-    // Sign convention in the app: positive = money spent, negative = money
-    // received. The bank's sign is the opposite (negative = spent), so flip it.
-    const candidates = table.rows.map((r) => ({ date: r.date, label: r.label, amount: -r.amount, bankCat: r.bankCat, bankParent: r.bankParent }));
-    for (const c of candidates) c.duplicate = claimExact(signatureOf(c));
+    for (const c of candidates) c.duplicate = !!(c.bankRef && knownRefs.has(c.bankRef));
+    for (const c of candidates) if (!c.duplicate) c.duplicate = claimExact(signatureOf(c));
     for (const c of candidates) if (!c.duplicate) c.duplicate = claimFuzzy(c);
+    for (const c of candidates) if (!c.duplicate && c.bankRef) c.duplicate = claimSameAmount(c);
 
     const rows = [];
     for (const candidate of candidates) {
@@ -2305,6 +2378,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
         categoryId,
         ...(categorySource ? { categorySource } : {}),
         importSig: signatureOf(candidate), // original bank data, kept even if the row is edited later
+        ...(candidate.bankRef ? { bankRef: candidate.bankRef } : {}),
         ...(fee && fee.categoryId === categoryId ? { feeId: fee.id } : {}),
         duplicate: isDup,
       });
@@ -2575,6 +2649,95 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
     return { months: out, fromBank };
   };
 
+  // Each row goes to the month tab matching ITS date (a statement from
+  // 28/08 to 30/09 fills both August and September, whichever tab is
+  // open). A missing month tab is created. Rows without a readable date
+  // go to `fallbackMonth`. Saved straight away — no in-memory-only review
+  // step, so nothing is lost if the page is reloaded before you're done
+  // reviewing. Categorize/fix rows afterward in "Transactions".
+  const placeInMonths = (newRows, fallbackMonth) => {
+    const tabForKey = {};
+    for (const m of months) {
+      const key = monthSortKey(m);
+      if (key && !tabForKey[key]) tabForKey[key] = m.id;
+    }
+    const newTabs = [];
+    const byMonth = {}; // { [monthId]: rows }
+    for (const row of newRows) {
+      const dayNum = dateToDayNumber(row.date);
+      let monthId = fallbackMonth;
+      if (dayNum !== null) {
+        const d = new Date(dayNum * 86400000);
+        const key = d.getUTCFullYear() + "-" + String(d.getUTCMonth() + 1).padStart(2, "0");
+        if (!tabForKey[key]) {
+          const name = MONTH_NAMES_FR[d.getUTCMonth()];
+          const tab = { id: uid("month"), label: name.charAt(0).toUpperCase() + name.slice(1) + " " + d.getUTCFullYear(), date: key + "-01" };
+          tabForKey[key] = tab.id;
+          newTabs.push(tab);
+        }
+        monthId = tabForKey[key];
+      }
+      if (!monthId) continue;
+      (byMonth[monthId] = byMonth[monthId] || []).push(row);
+    }
+    if (newTabs.length) {
+      setMonths((ms) => sortMonthsChronologically([...ms, ...newTabs]));
+      setIncome((inc) => ({ ...inc, ...Object.fromEntries(newTabs.map((t) => [t.id, []])) }));
+      setSavings((sv) => ({ ...sv, ...Object.fromEntries(newTabs.map((t) => [t.id, 0])) }));
+      setActuals((a) => ({ ...a, ...Object.fromEntries(newTabs.map((t) => [t.id, {}])) }));
+    }
+    setTransactions((t) => {
+      const next = { ...t };
+      for (const [monthId, rows] of Object.entries(byMonth)) next[monthId] = [...(next[monthId] || []), ...rows];
+      return next;
+    });
+    return { byMonth, newTabs };
+  };
+
+  // ---------- Bank connection (Enable Banking) ----------
+  // The Edge Function `bank` fetches booked transactions every night into bank_transactions;
+  // they are added here, to the budget their account feeds, the next time it is opened
+  // (or right after "Synchroniser maintenant"), then marked as added once the budget is saved.
+  const bankIngesting = useRef(false);
+  const bankToConsume = useRef([]);
+  const markBankConsumed = async (ids) => {
+    for (let i = 0; i < ids.length; i += 200) {
+      await sb.from("bank_transactions").update({ consumed_at: new Date().toISOString() }).in("id", ids.slice(i, i + 200));
+    }
+  };
+  const ingestBankTransactions = async () => {
+    if (bankIngesting.current) return;
+    bankIngesting.current = true;
+    try {
+      const { data, error } = await sb.from("bank_transactions")
+        .select("id, booking_date, amount, label, bank_cat, tx_key, account_id, bank_accounts(target, target_user_id)")
+        .eq("household_id", household.id).is("consumed_at", null).order("booking_date").range(0, 4999);
+      if (error || !data) return;
+      const mine = data.filter((r) => r.bank_accounts && (space.kind === "household"
+        ? r.bank_accounts.target === "household"
+        : r.bank_accounts.target === "member" && r.bank_accounts.target_user_id === space.userId));
+      if (!mine.length) return;
+      const rows = buildImportRows(mine.map((r) => ({ date: r.booking_date, label: r.label, amount: Number(r.amount) || 0, bankCat: r.bank_cat || "", bankRef: r.account_id + ":" + r.tx_key })));
+      const dupCount = rows.filter((r) => r.duplicate).length;
+      const newRows = rows.filter((r) => !r.duplicate).map(({ duplicate, ...r }) => r);
+      const ids = mine.map((r) => r.id);
+      if (!newRows.length) { await markBankConsumed(ids); return; }
+      bankToConsume.current = [...bankToConsume.current, ...ids];
+      const { byMonth, newTabs } = placeInMonths(newRows, null);
+      const labelOf = (id) => displayMonth(newTabs.find((x) => x.id === id)?.label || months.find((m) => m.id === id)?.label || id);
+      const perMonth = Object.entries(byMonth).map(([id, rs]) => t("{n} en {m}", { n: rs.length, m: labelOf(id) })).join(", ");
+      const guessed = newRows.filter((r) => r.categorySource === "keyword" || r.categorySource === "internal").length;
+      setImportSummary(
+        t("Banque : {n} nouvelle(s) transaction(s)", { n: newRows.length }) + (perMonth ? (LANG === "en" ? ": " : " : ") + perMonth : "") +
+        (dupCount > 0 ? t(", {n} déjà présente(s) ignorée(s)", { n: dupCount }) : "") +
+        (guessed ? t(", {n} catégorie(s) devinée(s) marquée(s) « ? » à vérifier", { n: guessed }) : "") + "."
+      );
+    } finally {
+      bankIngesting.current = false;
+    }
+  };
+  useEffect(() => { if (loaded) ingestBankTransactions(); }, [loaded]);
+
   const handleCsvFile = (e) => {
     const file = e.target.files[0];
     if (!file) return;
@@ -2588,47 +2751,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
       const dupCount = parsed.filter((r) => r.duplicate).length;
       const newRows = parsed.filter((r) => !r.duplicate).map(({ duplicate, ...r }) => r);
 
-      // Each row goes to the month tab matching ITS date (a statement from
-      // 28/08 to 30/09 fills both August and September, whichever tab is
-      // open). A missing month tab is created. Rows without a readable date
-      // go to the open tab.
-      const tabForKey = {};
-      for (const m of months) {
-        const key = monthSortKey(m);
-        if (key && !tabForKey[key]) tabForKey[key] = m.id;
-      }
-      const newTabs = [];
-      const byMonth = {}; // { [monthId]: rows }
-      for (const row of newRows) {
-        const dayNum = dateToDayNumber(row.date);
-        let monthId = targetMonth;
-        if (dayNum !== null) {
-          const d = new Date(dayNum * 86400000);
-          const key = d.getUTCFullYear() + "-" + String(d.getUTCMonth() + 1).padStart(2, "0");
-          if (!tabForKey[key]) {
-            const name = MONTH_NAMES_FR[d.getUTCMonth()];
-            const tab = { id: uid("month"), label: name.charAt(0).toUpperCase() + name.slice(1) + " " + d.getUTCFullYear(), date: key + "-01" };
-            tabForKey[key] = tab.id;
-            newTabs.push(tab);
-          }
-          monthId = tabForKey[key];
-        }
-        (byMonth[monthId] = byMonth[monthId] || []).push(row);
-      }
-      if (newTabs.length) {
-        setMonths((ms) => sortMonthsChronologically([...ms, ...newTabs]));
-        setIncome((inc) => ({ ...inc, ...Object.fromEntries(newTabs.map((t) => [t.id, []])) }));
-        setSavings((sv) => ({ ...sv, ...Object.fromEntries(newTabs.map((t) => [t.id, 0])) }));
-        setActuals((a) => ({ ...a, ...Object.fromEntries(newTabs.map((t) => [t.id, {}])) }));
-      }
-      // Save straight away — no in-memory-only review step, so nothing is
-      // lost if the tab gets reloaded or discarded before you're done
-      // reviewing. Categorize/fix rows afterward in "Transactions" below.
-      setTransactions((t) => {
-        const next = { ...t };
-        for (const [monthId, rows] of Object.entries(byMonth)) next[monthId] = [...(next[monthId] || []), ...rows];
-        return next;
-      });
+      const { byMonth, newTabs } = placeInMonths(newRows, targetMonth);
       const labelOf = (id) => displayMonth(newTabs.find((x) => x.id === id)?.label || months.find((m) => m.id === id)?.label || id);
       const perMonth = Object.entries(byMonth)
         .map(([id, rows]) => t("{n} en {m}", { n: rows.length, m: labelOf(id) }) + (newTabs.some((x) => x.id === id) ? t(" (onglet créé)") : ""))
@@ -3025,6 +3148,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
             <button className={view === "depenses" ? "active" : ""} onClick={() => goTo("depenses")}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="15" rx="2"></rect><path d="M3 10h18"></path><path d="M8 3v4M16 3v4"></path></svg>{t("Dépenses")}</button>
             <button className={view === "epargne" ? "active" : ""} onClick={() => setView("epargne")}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"></path></svg>{t("Épargne")}</button>
             <button className={view === "vacances" ? "active" : ""} onClick={() => setView("vacances")}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"></rect><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"></path><path d="M3 13h18"></path></svg>{t("Vacances")}</button>
+            <button className={view === "banques" ? "active" : ""} onClick={() => setView("banques")}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 10 12 4l9 6"></path><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8"></path><path d="M3 20h18"></path></svg>{t("Banques")}</button>
           </nav>
           <div className="appbar-actions">
             <input ref={csvInputRef} type="file" accept=".csv,.txt,.tsv,text/csv,text/plain" onChange={handleCsvFile} style={{ display: "none" }} />
@@ -3106,6 +3230,8 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
           </button>
         </div>
       </React.Fragment>)}
+
+      {view === "banques" && <BanksPanel household={household} members={members || []} notice={bankNotice} onSynced={ingestBankTransactions} />}
 
       {view === "vacances" && (() => {
         const trip = trips.find((x) => x.id === selectedTrip) || trips[trips.length - 1] || null;
@@ -4062,6 +4188,179 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
 }
 
 
+// ---------- Bank connection page (Enable Banking, through the Edge Function `bank`) ----------
+async function bankCall(body) {
+  const { data, error } = await sb.functions.invoke("bank", { body });
+  if (error) {
+    let msg = error.message;
+    try { const j = await error.context.json(); if (j && j.error) msg = j.error; } catch (e) {}
+    throw new Error(msg);
+  }
+  if (data && data.error) throw new Error(data.error);
+  return data;
+}
+const MAIN_BANKS = ["Boursorama Banque", "LCL"];
+function BanksPanel({ household, members, notice, onSynced }) {
+  const [links, setLinks] = useState(null);
+  const [accounts, setAccounts] = useState([]);
+  const [busy, setBusy] = useState("");
+  const [msg, setMsg] = useState(notice || null);
+  const [banks, setBanks] = useState(null);
+  const [otherBank, setOtherBank] = useState("");
+  const load = async () => {
+    const [l, a] = await Promise.all([
+      sb.from("bank_links").select("id, user_id, aspsp_name, status, valid_until, last_sync_at, last_error, created_at").eq("household_id", household.id).order("created_at"),
+      sb.from("bank_accounts").select("id, link_id, name, iban_tail, target, target_user_id, start_date, synced_until").eq("household_id", household.id).order("created_at"),
+    ]);
+    setLinks(l.data || []); setAccounts(a.data || []);
+  };
+  useEffect(() => { load(); }, [household.id]);
+  useEffect(() => { if (notice) setMsg(notice); }, [notice]);
+
+  const nameOf = (userId) => (members.find((m) => m.userId === userId) || {}).name || "?";
+  const fmtDate = (d) => d ? new Date(d).toLocaleDateString(LANG === "en" ? "en-GB" : "fr-FR", { day: "numeric", month: "short", year: "numeric" }) : "—";
+  const fmtWhen = (d) => d ? new Date(d).toLocaleString(LANG === "en" ? "en-GB" : "fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : t("jamais");
+
+  const connect = async (name) => {
+    setBusy("connect"); setMsg(null);
+    try {
+      const r = await bankCall({ action: "start", household_id: household.id, aspsp: name });
+      window.location.href = r.url;
+    } catch (e) {
+      setMsg({ err: true, text: t("La connexion n'a pas pu démarrer : {e}", { e: e.message }) });
+      setBusy("");
+    }
+  };
+  const loadBanks = async () => {
+    if (banks) return;
+    try { const r = await bankCall({ action: "aspsps" }); setBanks((r.aspsps || []).map((b) => b.name).sort((a, b) => a.localeCompare(b))); }
+    catch (e) { setMsg({ err: true, text: e.message }); }
+  };
+  const sync = async () => {
+    setBusy("sync"); setMsg(null);
+    try {
+      const r = await bankCall({ action: "sync", household_id: household.id });
+      const results = r.results || [];
+      const added = results.reduce((n, x) => n + (x.added || 0), 0);
+      const errors = results.filter((x) => x.error);
+      const notes = results.filter((x) => x.note);
+      await load();
+      await onSynced();
+      setMsg({ err: errors.length > 0, text:
+        (results.length === 0 ? t("Aucun compte à synchroniser : choisissez d'abord le budget de chaque compte.") : t("Synchronisé : {n} nouvelle(s) opération(s) récupérée(s).", { n: added })) +
+        (notes.length ? " " + t("La banque ne donne pas l'historique complet : les opérations plus anciennes que 90 jours n'ont pas pu être récupérées.") : "") +
+        (errors.length ? " " + t("Erreur pour {acc} : {e}", { acc: errors.map((x) => x.account).join(", "), e: errors[0].error }) : "") });
+    } catch (e) {
+      setMsg({ err: true, text: t("La synchronisation a échoué : {e}", { e: e.message }) });
+    }
+    setBusy("");
+  };
+  const unlink = async (link) => {
+    if (!window.confirm(t("Déconnecter {bank} ? Les transactions déjà ajoutées restent dans le budget.", { bank: link.aspsp_name }))) return;
+    try { await bankCall({ action: "unlink", link_id: link.id }); } catch (e) { setMsg({ err: true, text: e.message }); }
+    load();
+  };
+  const setTarget = async (acc, value) => {
+    const patch = value === "household" ? { target: "household", target_user_id: null } : value === "none" ? { target: "none", target_user_id: null } : { target: "member", target_user_id: value };
+    setAccounts((as) => as.map((a) => (a.id === acc.id ? { ...a, ...patch } : a)));
+    const { error } = await sb.from("bank_accounts").update(patch).eq("id", acc.id);
+    if (error) { setMsg({ err: true, text: error.message }); load(); }
+  };
+  const setStart = async (acc, date) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
+    setAccounts((as) => as.map((a) => (a.id === acc.id ? { ...a, start_date: date } : a)));
+    const { error } = await sb.from("bank_accounts").update({ start_date: date }).eq("id", acc.id);
+    if (error) { setMsg({ err: true, text: error.message }); load(); }
+  };
+
+  if (!links) return <div className="panel"><div className="bank-body">{t("Chargement…")}</div></div>;
+  const shown = links.filter((l) => l.status === "active" || l.status === "expired");
+  const shownIds = new Set(shown.map((l) => l.id));
+  const orphans = accounts.filter((a) => !a.link_id || !shownIds.has(a.link_id));
+  const accRow = (a, linked) => {
+    const value = a.target === "household" ? "household" : a.target === "member" && a.target_user_id ? a.target_user_id : "none";
+    return (
+      <div key={a.id} className="bank-acc">
+        <div>
+          <div style={{ fontWeight: 600 }}>{a.name || t("Compte")}{a.iban_tail ? " ··" + a.iban_tail : ""}</div>
+          <div className="bank-meta">{linked ? (a.synced_until ? t("Récupéré jusqu'au {d}", { d: fmtDate(a.synced_until) }) : t("Pas encore synchronisé")) : t("Plus de connexion active : reconnectez la banque.")}</div>
+        </div>
+        <label className="bank-meta" style={{ display: "grid", gap: 4 }}>{t("Va dans")}
+          <select value={value} onChange={(e) => setTarget(a, e.target.value)}>
+            <option value="none">{t("— Ne pas importer —")}</option>
+            <option value="household">{t("Foyer")}</option>
+            {members.map((m) => <option key={m.userId} value={m.userId}>{t("Perso · {name}", { name: m.name })}</option>)}
+          </select>
+        </label>
+        <label className="bank-meta" style={{ display: "grid", gap: 4 }}>{t("À partir du")}
+          <input type="date" value={a.start_date || ""} onChange={(e) => setStart(a, e.target.value)} />
+        </label>
+      </div>
+    );
+  };
+  return (
+    <React.Fragment>
+      {msg && <div className={"bank-msg" + (msg.err ? " err" : "")} role={msg.err ? "alert" : "status"} style={{ maxWidth: 1080, margin: "0 auto 18px" }}>{msg.text}</div>}
+      <div className="panel">
+        <div className="panel-title" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+          <span>{t("Banques connectées")}</span>
+          <button type="button" className="tx-btn" disabled={!!busy || shown.length === 0} onClick={sync}>{busy === "sync" ? t("Synchronisation…") : t("↻ Synchroniser maintenant")}</button>
+        </div>
+        <div className="bank-body">
+          <div className="bank-meta">{t("Les opérations des comptes connectés sont récupérées automatiquement chaque nuit, puis ajoutées au budget choisi pour chaque compte (avec vos règles de catégories). Une opération déjà présente — même importée d'un relevé CSV — n'est pas ajoutée deux fois. L'accès est en lecture seule et dure au plus 180 jours ; chaque titulaire connecte ses propres comptes.")}</div>
+          {shown.length === 0 && <div className="bank-meta" style={{ fontWeight: 600 }}>{t("Aucune banque connectée pour l'instant.")}</div>}
+          {shown.map((l) => {
+            const daysLeft = l.valid_until ? Math.ceil((Date.parse(l.valid_until) - Date.now()) / 86400000) : null;
+            const expired = l.status === "expired" || (daysLeft !== null && daysLeft <= 0);
+            const soon = !expired && daysLeft !== null && daysLeft <= 14;
+            return (
+              <div key={l.id} className="bank-link" style={expired ? { borderColor: "var(--red)" } : undefined}>
+                <div className="bank-link-head">
+                  <div>
+                    <div className="bank-link-name">{l.aspsp_name}</div>
+                    <div className="bank-meta">{t("Connectée par {name}", { name: nameOf(l.user_id) })} · {t("Dernière synchro : {d}", { d: fmtWhen(l.last_sync_at) })}</div>
+                    <div className="bank-meta" style={expired || soon ? { color: "var(--red)", fontWeight: 600 } : undefined}>
+                      {expired ? t("Accès expiré : reconnectez la banque.") : daysLeft !== null ? t("Accès valable jusqu'au {d} ({n} jours)", { d: fmtDate(l.valid_until), n: daysLeft }) : ""}
+                    </div>
+                    {l.last_error && !expired && <div className="bank-meta" style={{ color: "var(--red)" }}>{t("Dernière erreur : {e}", { e: l.last_error })}</div>}
+                  </div>
+                  <div className="tx-edit-actions">
+                    {(expired || soon) && <button type="button" className="tx-btn" disabled={!!busy} onClick={() => connect(l.aspsp_name)}>{t("Reconnecter")}</button>}
+                    <button type="button" className="tx-btn danger" disabled={!!busy} onClick={() => unlink(l)}>{t("Déconnecter")}</button>
+                  </div>
+                </div>
+                {accounts.filter((a) => a.link_id === l.id).map((a) => accRow(a, !expired))}
+              </div>
+            );
+          })}
+          {orphans.length > 0 && (
+            <div className="bank-link">
+              <div className="bank-link-name">{t("Comptes sans connexion active")}</div>
+              {orphans.map((a) => accRow(a, false))}
+            </div>
+          )}
+        </div>
+      </div>
+      <div className="panel">
+        <div className="panel-title">{t("Connecter une banque")}</div>
+        <div className="bank-body">
+          <div className="bank-meta">{t("Vous serez redirigé vers le site de votre banque pour vous identifier et autoriser l'accès, puis ramené ici. Pour un compte joint, une seule connexion suffit.")}</div>
+          <div className="tx-edit-actions" style={{ flexWrap: "wrap" }}>
+            {MAIN_BANKS.map((b) => <button key={b} type="button" className="tx-btn" disabled={!!busy} onClick={() => connect(b)}>{busy === "connect" ? t("Redirection…") : t("+ Connecter {bank}", { bank: b })}</button>)}
+          </div>
+          <div className="tx-edit-actions" style={{ flexWrap: "wrap", alignItems: "center" }}>
+            <select value={otherBank} onFocus={loadBanks} onClick={loadBanks} onChange={(e) => setOtherBank(e.target.value)} style={{ font: "inherit", fontSize: 14, padding: "6px 8px", border: "1px solid var(--rule)", borderRadius: 8, background: "var(--paper)", color: "var(--ink)" }}>
+              <option value="">{banks ? t("Autre banque…") : t("Autre banque… (chargement)")}</option>
+              {(banks || []).filter((b) => !MAIN_BANKS.includes(b)).map((b) => <option key={b} value={b}>{b}</option>)}
+            </select>
+            <button type="button" className="tx-btn" disabled={!otherBank || !!busy} onClick={() => connect(otherBank)}>{t("Connecter")}</button>
+          </div>
+        </div>
+      </div>
+    </React.Fragment>
+  );
+}
+
 // ---------- Workspace: household budget, each member's personal budget, and the Total ----------
 // Every member of the household can open the shared budget and every member's
 // personal budget. A member's personal budget is created the first time they open the site.
@@ -4071,6 +4370,31 @@ function Workspace({ household, session, onLogout, onRename, lang, onLang }) {
   const spaceKey = "budget:space:" + household.id;
   const [space, setSpaceState] = useState(() => { try { return localStorage.getItem(spaceKey) || "household"; } catch (e) { return "household"; } });
   const setSpace = (s) => { setSpaceState(s); try { localStorage.setItem(spaceKey, s); } catch (e) {} };
+  // Back from the bank's consent page (?code=…&state=… or ?error=…): finish the link, then open Banques.
+  const [bankReturn, setBankReturn] = useState(() => {
+    const q = new URLSearchParams(window.location.search);
+    return q.get("state") && (q.get("code") || q.get("error")) ? { code: q.get("code"), state: q.get("state"), error: q.get("error") } : null;
+  });
+  const [bankNotice, setBankNotice] = useState(null);
+  const bankReturnStarted = useRef(false);
+  useEffect(() => {
+    if (!bankReturn || bankReturnStarted.current) return;
+    bankReturnStarted.current = true;
+    (async () => {
+      window.history.replaceState(null, "", window.location.pathname + "#banques");
+      if (bankReturn.error || !bankReturn.code) {
+        setBankNotice({ err: true, text: t("Connexion à la banque annulée.") });
+      } else {
+        try {
+          const r = await bankCall({ action: "finish", code: bankReturn.code, state: bankReturn.state });
+          setBankNotice({ text: t("{bank} connectée : {n} compte(s). Choisissez ci-dessous le budget de chaque compte, puis « Synchroniser maintenant ».", { bank: r.bank, n: (r.accounts || []).length }) });
+        } catch (e) {
+          setBankNotice({ err: true, text: t("La connexion à la banque a échoué : {e}", { e: e.message }) });
+        }
+      }
+      setBankReturn(null);
+    })();
+  }, []);
   useEffect(() => {
     (async () => {
       const { data } = await sb.from("member_budget").select("user_id, data->ownerName").eq("household_id", household.id);
@@ -4086,6 +4410,7 @@ function Workspace({ household, session, onLogout, onRename, lang, onLang }) {
       setMembers(list);
     })();
   }, [household.id, me]);
+  if (bankReturn) return <div style={{ padding: 40 }}>{t("Connexion à la banque…")}</div>;
   if (!members) return <div style={{ padding: 40 }}>{t("Chargement…")}</div>;
   const member = members.find((m) => m.userId === space);
   const current = space === "total" ? "total" : member ? space : "household";
@@ -4107,7 +4432,7 @@ function Workspace({ household, session, onLogout, onRename, lang, onLang }) {
   // Where a savings account can be moved: the household budget and every personal budget, except this one.
   const moveTargets = [{ kind: "household", key: "household", name: t("Foyer") }, ...members.map((m) => ({ kind: "member", key: m.userId, userId: m.userId, name: t("Perso · {name}", { name: m.name }) }))]
     .filter((x) => x.key !== current);
-  return <BudgetTracker key={current} household={household} onLogout={onLogout} onRename={onRename} lang={lang} onLang={onLang} space={spaceObj} spaceBar={spaceBar} nameWords={nameWords} moveTargets={moveTargets} />;
+  return <BudgetTracker key={current} household={household} onLogout={onLogout} onRename={onRename} lang={lang} onLang={onLang} space={spaceObj} spaceBar={spaceBar} nameWords={nameWords} moveTargets={moveTargets} members={members} bankNotice={bankNotice} />;
 }
 
 // ---------- Total: household + every member's personal budget ----------
