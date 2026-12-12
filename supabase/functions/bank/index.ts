@@ -241,8 +241,11 @@ Deno.serve(async (req) => {
       if (!cfg?.token || token !== cfg.token) return json({ error: "forbidden" }, 403);
       if (action === "health") {
         // Checks the key and the application ID, and which of our banks Enable Banking lists.
-        const banks = await aspspList();
-        return json({ ok: true, banks: banks.length, ours: banks.filter((b: any) => /bourso|lcl|credit lyonnais/i.test(b.name)) });
+        const r = await eb("GET", `/aspsps?country=${COUNTRY}`);
+        const all = r.aspsps || [];
+        const ours = all.filter((b: any) => /bourso|lcl|cr[eé]dit lyonnais/i.test(b.name))
+          .map((b: any) => Object.fromEntries(Object.entries(b).filter(([k]) => k !== "logo")));
+        return json({ ok: true, banks: all.length, ours });
       }
       if (action === "diag") {
         // Application state and the shape of one consent (no personal data), to debug a bank that shares no accounts.
