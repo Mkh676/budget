@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Confidentialité · Budget du foyer</title>
+<style>
+:root{--bg:#faf8f3;--ink:#1f2421;--muted:#5d655f;--rule:#dcd8cc}
+@media (prefers-color-scheme: dark){:root{--bg:#161a18;--ink:#e8e6df;--muted:#a3aaa4;--rule:#333a36}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:680px;margin:0 auto;padding:40px 16px}
+h1{font-size:26px;margin:0 0 4px}h2{font-size:18px;margin:28px 0 6px}
+p,li{color:var(--ink)}.muted{color:var(--muted);font-size:14px}
+hr{border:0;border-top:1px solid var(--rule);margin:32px 0}a{color:inherit}
+</style>
+</head><body><main>
+<h1>Politique de confidentialité</h1>
+<p class="muted">Budget du foyer · dernière mise à jour : décembre 2026</p>
+<p>Cette application est un outil de budget privé, utilisé uniquement par les membres d'un même foyer. Elle n'est ni commercialisée ni ouverte au public.</p>
+<h2>Données traitées</h2>
+<ul>
+<li>Adresse e-mail de connexion de chaque membre.</li>
+<li>Données budgétaires saisies dans l'application (catégories, budgets, objectifs d'épargne).</li>
+<li>Transactions bancaires des comptes que chaque membre choisit de connecter (date, libellé, montant), obtenues via Enable Banking avec le consentement explicite du titulaire du compte.</li>
+</ul>
+<h2>Finalité</h2>
+<p>Ces données servent uniquement à afficher et calculer le budget du foyer et les budgets personnels de ses membres. Elles ne sont ni vendues, ni partagées, ni utilisées à des fins publicitaires.</p>
+<h2>Stockage et accès</h2>
+<p>Les données sont stockées dans une base Supabase protégée par authentification. Chaque membre n'accède qu'au budget de son foyer et à son propre budget personnel.</p>
+<h2>Consentement bancaire</h2>
+<p>L'accès aux comptes bancaires est en lecture seule, limité dans le temps (au maximum 180 jours) et peut être retiré à tout moment, depuis l'application ou directement auprès de la banque.</p>
+<h2>Vos droits</h2>
+<p>Chaque membre peut demander la consultation, la correction ou la suppression de ses données en contactant l'administrateur du foyer.</p>
+<hr>
+<h1>Privacy policy</h1>
+<p>This is a private budgeting tool used only by the members of one household. It is not offered to the public.</p>
+<p>It processes each member's login e-mail, the budget data they enter, and read-only transactions (date, label, amount) from bank accounts each member chooses to connect through Enable Banking, with the account holder's explicit consent. The data is used only to compute the household's and members' budgets; it is never sold, shared or used for advertising. It is stored in an access-controlled Supabase database. Bank access lasts at most 180 days and can be withdrawn at any time. Members can ask the household administrator to view, correct or delete their data.</p>
+<p class="muted"><a href="./">← Retour au budget</a></p></main></body></html>
