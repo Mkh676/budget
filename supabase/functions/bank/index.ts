@@ -255,14 +255,6 @@ Deno.serve(async (req) => {
         const pick = (o: any) => o && Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Array.isArray(v) ? `array(${v.length})` : v && typeof v === "object" ? Object.keys(v) : v]));
         return json({ app: { active: app.active, environment: app.environment, restricted: app.restricted, keys: Object.keys(app || {}), error: app.error }, session: pick(ses), access: ses?.access });
       }
-      if (action === "diag") {
-        // Application state and the shape of one consent (no personal data), to debug a bank that shares no accounts.
-        const app = await eb("GET", "/application").catch((e) => ({ error: String(e.message) }));
-        const { data: link } = await admin.from("bank_links").select("session_id, aspsp_name").eq("id", body.link_id).maybeSingle();
-        const ses = link?.session_id ? await eb("GET", `/sessions/${encodeURIComponent(link.session_id)}`).catch((e) => ({ error: String(e.message) })) : null;
-        const pick = (o: any) => o && Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Array.isArray(v) ? `array(${v.length})` : v && typeof v === "object" ? Object.keys(v) : v]));
-        return json({ app: { active: app.active, environment: app.environment, restricted: app.restricted, keys: Object.keys(app || {}), error: app.error }, session: pick(ses), access: ses?.access });
-      }
       const { data: hh } = await admin.from("bank_links").select("household_id").eq("status", "active");
       const ids = [...new Set((hh || []).map((r: any) => r.household_id))];
       const out: Record<string, unknown> = {};

@@ -1192,7 +1192,7 @@ function hasWord(normalized, word) {
   return w !== "" && (" " + normalized + " ").includes(" " + w + " ");
 }
 // Operation-type prefixes banks prepend to the merchant name.
-const LABEL_PREFIXES = /^(paiement par carte|paiement cb|carte|cb|prlv sepa|prlv|prelevement|vir sepa inst|vir sepa|vir inst|vir|virement|retrait dab|retrait|avoir|achat)\b\s*/;
+const LABEL_PREFIXES = /^(paiement par carte|paiement cb|carte|cb|prlv sepa|prlv|prelevement|vir sepa inst|vir sepa|vir inst|vir|virement|sepa|recu|emis|instantane|retrait dab|retrait|avoir|achat)\b\s*/;
 // Kind of bank operation, from the label's prefix.
 function operationType(label) {
   const s = normText(label);
@@ -1581,7 +1581,7 @@ const CATEGORY_SOURCE_LABELS = {
   internal: "Virement entre vos comptes (nom d'un membre ou « virement depuis/vers ») — à vérifier",
 };
 const LABEL_NOISE_WORDS = new Set([
-  "cb", "ref", "fact", "facture", "echeance", "le", "la", "les", "du", "de", "des", "at", "sa", "sas", "sarl",
+  "cb", "ref", "fact", "facture", "echeance", "vir", "virement", "sepa", "recu", "emis", "instantane", "le", "la", "les", "du", "de", "des", "at", "sa", "sas", "sarl",
   "janvier", "fevrier", "mars", "avril", "mai", "juin", "juillet", "aout", "septembre", "octobre", "novembre", "decembre",
 ]);
 // Stable "merchant" key for a bank label: drops the operation prefix, dates,
@@ -1597,7 +1597,24 @@ function merchantKey(label) {
   // Drop numbers/refs like "x1234", and noise words (incl. month names, so
   // "SALAIRE SEPTEMBRE" and "SALAIRE OCTOBRE" share the same key).
   const words = s.split(" ").filter((w) => w.length > 1 && !/\d/.test(w) && !LABEL_NOISE_WORDS.has(w));
-  return words.slice(0, 3).join(" ");
+  return [...new Set(words)].slice(0, 3).join(" "); // LCL repeats the name: "X Virement X"
+}
+
+// Gives uncategorized lines (all months) the category learned for their merchant.
+function fillFromRules(txsByMonth, rules, categories) {
+  const ids = new Set((categories || []).map((c) => c.id));
+  let changed = false;
+  const out = {};
+  for (const [m, list] of Object.entries(txsByMonth || {})) {
+    out[m] = (list || []).map((x) => {
+      if (x.categoryId || x.recurring) return x;
+      const c = rules && rules[merchantKey(x.label)];
+      if (!c || !ids.has(c)) return x;
+      changed = true;
+      return { ...x, categoryId: c, categorySource: "rule" };
+    });
+  }
+  return changed ? out : txsByMonth;
 }
 
 const MONTH_NAMES_FR = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
@@ -2124,7 +2141,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
         setTransactions(newTxs);
         setActuals(clearedActs);
       } else {
-        setTransactions(txs);
+        setTransactions(fillFromRules(txs, doc.categoryRules, doc.categories));
         setActuals(acts);
       }
 
@@ -3139,6 +3156,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
     const key = merchantKey(tx.label);
     if (!key) return;
     setCategoryRules((r) => { const { [key]: _, ...rest } = r; return on && tx.categoryId ? { ...rest, [key]: tx.categoryId } : rest; });
+    if (on && tx.categoryId) setTransactions((all) => fillFromRules(all, { [key]: tx.categoryId }, categories));
   };
   const updateTransactionCategory = (m, txId, catId) => {
     if (catId === "__new__") {
@@ -3159,14 +3177,10 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
         return catId ? { ...rest, [key]: catId } : rest;
       });
     }
-    setTransactions((t) => ({
-      ...t,
-      [m]: (t[m] || []).map((x) => {
-        if (x.id === txId) return { ...x, categoryId: catId, categorySource: "manual" };
-        if (catId && key && !x.categoryId && !x.recurring && merchantKey(x.label) === key) return { ...x, categoryId: catId, categorySource: "rule" };
-        return x;
-      }),
-    }));
+    setTransactions((t) => {
+      const next = { ...t, [m]: (t[m] || []).map((x) => x.id === txId ? { ...x, categoryId: catId, categorySource: "manual" } : x) };
+      return catId && key ? fillFromRules(next, { [key]: catId }, categories) : next;
+    });
   };
   // Several transactions at once: confirm their category (catId omitted) or give them all
   // the same category. Each choice is remembered for its merchant, as for one transaction.
