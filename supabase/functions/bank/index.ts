@@ -155,6 +155,46 @@ const syncAccount = async (acc: any) => {
   return { fetched: rows.length, added, note };
 };
 
+// Stores the accounts of a consent. Some banks (LCL) send no account list with the
+// new session, so it is read again from GET /sessions/{id} when empty.
+const registerAccounts = async (link: any, sessionId: string, list: any[] | undefined) => {
+  let items: any[] = Array.isArray(list) ? list : [];
+  const saved: string[] = [];
+  const errors: string[] = [];
+  if (!items.length && sessionId) {
+    try {
+      const s = await eb("GET", `/sessions/${encodeURIComponent(sessionId)}`);
+      items = (s?.accounts_data?.length ? s.accounts_data : s?.accounts) || [];
+      if (!items.length) errors.push(`no accounts in session (status ${s?.status || "?"})`);
+    } catch (e) {
+      errors.push(String((e as Error).message || e));
+    }
+  }
+  for (const a of items) {
+    try {
+      const uid = typeof a === "string" ? a : a.uid;
+      if (!uid) { errors.push("account without uid"); continue; }
+      let acc: any = typeof a === "string" ? { uid } : { ...a };
+      if (!acc.account_id && !acc.name) acc = { ...acc, ...(await eb("GET", `/accounts/${encodeURIComponent(uid)}/details`).catch(() => ({}))), uid };
+      const iban = acc.account_id?.iban || acc.iban || "";
+      const key = iban || uid;
+      const row = {
+        household_id: link.household_id, account_key: key, uid, link_id: link.id,
+        name: acc.name || acc.product || acc.details || link.aspsp_name,
+        iban_tail: iban ? iban.slice(-4) : null, currency: acc.currency || null,
+      };
+      const { data: existing } = await admin.from("bank_accounts").select("id").eq("household_id", link.household_id).eq("account_key", key).maybeSingle();
+      const { error } = existing
+        ? await admin.from("bank_accounts").update(row).eq("id", existing.id)
+        : await admin.from("bank_accounts").insert(row);
+      if (error) errors.push(error.message); else saved.push(row.name);
+    } catch (e) {
+      errors.push(String((e as Error).message || e));
+    }
+  }
+  return { saved, errors, found: items.length };
+};
+
 const syncHousehold = async (householdId: string) => {
   const { data: links } = await admin.from("bank_links").select("*").eq("household_id", householdId).eq("status", "active");
   const results: any[] = [];
@@ -163,8 +203,14 @@ const syncHousehold = async (householdId: string) => {
       await admin.from("bank_links").update({ status: "expired" }).eq("id", link.id);
       continue;
     }
-    const { data: accounts } = await admin.from("bank_accounts").select("*").eq("link_id", link.id).neq("target", "none");
     let error: string | null = null;
+    const { count } = await admin.from("bank_accounts").select("id", { count: "exact", head: true }).eq("link_id", link.id);
+    if (!count && link.session_id) {
+      const r = await registerAccounts(link, link.session_id, []);
+      results.push({ bank: link.aspsp_name, accounts_found: r.found, saved: r.saved.length, errors: r.errors });
+      if (!r.saved.length) error = r.errors.join("; ") || "no accounts shared by the bank";
+    }
+    const { data: accounts } = await admin.from("bank_accounts").select("*").eq("link_id", link.id).neq("target", "none");
     for (const acc of accounts || []) {
       try {
         results.push({ account: acc.name, ...(await syncAccount(acc)) });
@@ -248,20 +294,9 @@ Deno.serve(async (req) => {
         throw e;
       }
       await admin.from("bank_links").update({ status: "active", session_id: s.session_id, valid_until: s.access?.valid_until || null, state: null }).eq("id", link.id);
-      const saved = [];
-      for (const a of s.accounts || []) {
-        const acc = typeof a === "string" ? { uid: a, ...(await eb("GET", `/accounts/${encodeURIComponent(a)}/details`).catch(() => ({}))) } : a;
-        const iban = acc.account_id?.iban || "";
-        const key = iban || acc.uid;
-        const row = {
-          household_id: link.household_id, account_key: key, uid: acc.uid, link_id: link.id,
-          name: acc.name || acc.product || acc.details || link.aspsp_name,
-          iban_tail: iban ? iban.slice(-4) : null, currency: acc.currency || null,
-        };
-        const { data: existing } = await admin.from("bank_accounts").select("id").eq("household_id", link.household_id).eq("account_key", key).maybeSingle();
-        if (existing) await admin.from("bank_accounts").update(row).eq("id", existing.id);
-        else await admin.from("bank_accounts").insert(row);
-        saved.push(row.name);
+      const { saved, errors } = await registerAccounts(link, s.session_id, s.accounts);
+      if (errors.length || !saved.length) {
+        await admin.from("bank_links").update({ last_error: errors.join("; ") || "no accounts shared by the bank" }).eq("id", link.id);
       }
       return json({ ok: true, bank: link.aspsp_name, accounts: saved });
     }
