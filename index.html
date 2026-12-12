@@ -546,6 +546,80 @@
     .home-hello h1 { font-size: 26px; }
     .month-bar select { font-size: 22px; }
   }
+  /* Dashboard */
+  .dash-kpis { max-width: 1080px; margin: 0 auto 18px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+  .dash-card { text-align: left; display: flex; flex-direction: column; gap: 6px; padding: 18px 18px 16px; border: 1px solid var(--rule); border-radius: 14px; background: var(--card-grad); color: var(--ink); font: inherit; cursor: pointer; min-width: 0; }
+  div.dash-card { cursor: default; }
+  button.dash-card:hover { border-color: var(--ink-soft); }
+  .dash-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-soft); flex-wrap: wrap; }
+  .dash-big { font-size: 32px; font-weight: 600; letter-spacing: -0.035em; line-height: 1.1; margin-top: 2px; }
+  .dash-big.neg { color: var(--red); }
+  .dash-strong { font-size: 13px; font-weight: 600; }
+  .dash-sub { font-size: 12.5px; color: var(--ink-soft); line-height: 1.45; }
+  .dash-pill { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--rule); font-size: 12px; font-weight: 500; color: var(--ink); background: var(--paper); white-space: nowrap; }
+  .dash-pill.good { background: color-mix(in srgb, var(--green) 14%, var(--paper)); border-color: transparent; color: var(--green); }
+  .dash-pill.bad { background: var(--red-soft); border-color: transparent; color: var(--red-ink); }
+  .dash-panel { padding: 18px 20px; margin-bottom: 0; }
+  .ledger > .dash-panel { margin-bottom: 18px; }
+  .dash-title { font-size: 15px; font-weight: 600; }
+  .dash-subtitle { font-size: 13px; color: var(--ink-soft); margin: 2px 0 14px; }
+  .dash-legend { display: flex; gap: 18px; margin-top: 10px; font-size: 12px; color: var(--ink-soft); }
+  .dash-legend i { display: inline-block; width: 18px; height: 0; margin-right: 6px; vertical-align: middle; border-top: 2.5px solid var(--blue); }
+  .dash-legend i.lg-dash { border-top: 1.5px dashed var(--ink-soft); }
+  .dash-grid { max-width: 1080px; margin: 0 auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: start; }
+  .dash-grid > .panel { margin: 0; max-width: none; }
+  .habit-row { display: flex; flex-direction: column; gap: 6px; padding: 8px 0; }
+  .habit-track { position: relative; height: 8px; border-radius: 99px; background: var(--track); }
+  .habit-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px; background: var(--blue); }
+  .habit-fill.over { background: var(--saffron); }
+  .habit-mark { position: absolute; top: -3px; width: 2px; height: 14px; background: var(--ink); border-radius: 1px; transform: translateX(-1px); }
+  .dash-link { margin-top: 12px; padding: 0; border: none; background: none; font: inherit; font-size: 13px; font-weight: 500; color: var(--ink); cursor: pointer; }
+  .dash-link:hover { text-decoration: underline; }
+  .up-row { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 10px; align-items: baseline; padding: 6px 0; font-size: 14px; }
+  .up-date { font-size: 12px; color: var(--ink-soft); }
+  .up-label { overflow: hidden; text-overflow: ellipsis; }
+  .up-amt { font-weight: 500; white-space: nowrap; }
+  .up-total { display: flex; justify-content: space-between; gap: 10px; margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--rule); font-size: 13px; color: var(--ink-soft); }
+  .up-total strong { color: var(--ink); }
+  .todo-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--rule); font-size: 14px; }
+  .todo-row:last-child { border-bottom: none; }
+  @media (max-width: 1180px) { .dash-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .dash-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 720px) { .dash-kpis { gap: 10px; } .dash-kpis > :first-child { grid-column: 1 / -1; } .dash-grid { grid-template-columns: 1fr; } .dash-big { font-size: 26px; } .dash-kpis > :first-child .dash-big { font-size: 34px; } .dash-card { padding: 14px; } }
+  /* Transactions as a table: date | label + source | category | amount */
+  .tx-thead { display: none; }
+  .tx-date-m { display: none; }
+  .tx-grid { flex: 1 1 auto; min-width: 0; display: grid; grid-template-columns: 52px minmax(0, 1fr) 210px 110px; gap: 4px 16px; align-items: start; padding: 12px 0; }
+  .tx-date { font-size: 13px; color: var(--ink-soft); padding-top: 2px; }
+  .tx-desc { min-width: 0; }
+  .tx-grid .tx-line { display: block; padding: 0; width: 100%; }
+  .tx-grid .tx-name { display: block; font-size: 14px; font-weight: 500; }
+  .tx-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 3px; font-size: 12px; color: var(--ink-soft); }
+  .tx-badge { display: inline-flex; align-items: center; padding: 1px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; border: none; font-family: inherit; }
+  .tx-badge.bad { background: var(--red-soft); color: var(--red-ink); }
+  .tx-badge.warn { background: var(--amber-soft); color: var(--amber); }
+  button.tx-badge { cursor: pointer; }
+  button.tx-badge:hover { filter: brightness(0.95); }
+  .tx-catcell { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .tx-catsel { width: 100%; padding: 7px 10px; border: 1px solid var(--rule); border-radius: 8px; background: var(--paper); color: var(--ink); font: inherit; font-size: 13.5px; cursor: pointer; }
+  .tx-catsel.empty { color: var(--ink-soft); border-style: dashed; }
+  .tx-catsel:hover { border-color: var(--ink-soft); }
+  .tx-always { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-soft); cursor: pointer; }
+  .tx-always input { width: 14px; height: 14px; margin: 0; accent-color: var(--ink); }
+  .tx-grid .tx-date { grid-area: auto; }
+  .tx-grid .tx-amt { grid-area: auto; min-width: 0; padding-top: 2px; font-weight: 500; }
+  .tx-grid .tx-chip { justify-self: start; max-width: 100%; }
+  .tx-item.open { margin: 0 -12px; padding: 0 12px; }
+  @media (min-width: 721px) {
+    .tx-thead { display: grid; grid-template-columns: 52px minmax(0, 1fr) 210px 110px; gap: 16px; padding: 14px 0 8px; border-bottom: 1px solid var(--rule); font-size: 12px; color: var(--ink-soft); }
+    .tx-table.selecting .tx-thead { padding-left: 30px; }
+  }
+  @media (max-width: 720px) {
+    .tx-grid { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "desc amt" "cat cat"; gap: 8px 12px; }
+    .tx-date { display: none; } .tx-date-m { display: inline; }
+    .tx-grid .tx-desc { grid-area: desc; } .tx-grid .tx-amt { grid-area: amt; } .tx-catcell { grid-area: cat; flex-direction: row; align-items: center; flex-wrap: wrap; }
+    .tx-catsel { width: auto; max-width: 60%; }
+    .tx-grid .tx-line { display: block; }
+  }
 </style>
 </head>
 <body>
@@ -624,6 +698,62 @@ const EN = {
   "Chargement…": "Loading…",
   "Chargement du budget…": "Loading the budget…",
   "Réessayer": "Try again",
+  "À trier": "To sort",
+  "Devinée · confirmer ✓": "Guessed · confirm ✓",
+  "Devinée": "Guessed",
+  "Catégorie de « {tx} »": "Category of \"{tx}\"",
+  "Choisir…": "Choose…",
+  "Toujours pour ce marchand": "Always for this merchant",
+  "Banque": "Bank",
+  "Relevé importé": "Imported statement",
+  "Saisie manuelle": "Entered by hand",
+  "Rythme régulier": "Steady pace",
+  "Jour {d}": "Day {d}",
+  "Reste à dépenser": "Left to spend",
+  "{amt}/jour": "{amt}/day",
+  "Jusqu'au {d} · {n} jour(s)": "Until {d} · {n} day(s)",
+  "Budget dépassé": "Over budget",
+  "Mois terminé": "Month over",
+  "{spent} dépensés sur {budget} de budget": "{spent} spent of a {budget} budget",
+  "Dépenses courantes": "Day-to-day spending",
+  "Mois pas commencé": "Month not started",
+  "✓ Dans le rythme": "✓ On pace",
+  "Au-dessus du rythme": "Above pace",
+  "Rythme régulier au jour {d} : {amt}": "Steady pace on day {d}: {amt}",
+  "charges récurrentes à part": "recurring charges left out",
+  "mis de côté ce mois-ci": "set aside this month",
+  "{amt} sur {n} compte(s) d'épargne": "{amt} in {n} savings account(s)",
+  "Taux d'épargne": "Savings rate",
+  "pts": "pts",
+  "Revenus : {amt}": "Income: {amt}",
+  "Pas encore de revenus ce mois-ci": "No income yet this month",
+  "{p} % le mois précédent": "{p}% the previous month",
+  "part des revenus mise de côté": "share of income set aside",
+  "Reste pour les dépenses courantes, jour par jour": "Left for day-to-day spending, day by day",
+  "Budget sans les charges récurrentes : {amt}": "Budget without recurring charges: {amt}",
+  "Comparé à l'habitude": "Compared with your habit",
+  "{n} au-dessus": "{n} above",
+  "À la même date, moyenne des {n} mois précédents": "At the same date, average of the previous {n} months",
+  "Disponible après un premier mois complet": "Available after a first full month",
+  "au-dessus": "above",
+  "en dessous": "below",
+  "habitude {amt}": "habit {amt}",
+  "Barre : dépensé · trait : votre habitude à date": "Bar: spent · mark: your habit to date",
+  "Toutes les catégories →": "All categories →",
+  "À venir": "Upcoming",
+  "Charges récurrentes des 7 prochains jours": "Recurring charges in the next 7 days",
+  "Pour le mois en cours seulement": "For the current month only",
+  "Rien de prévu dans les 7 prochains jours.": "Nothing due in the next 7 days.",
+  "Ajoutez vos charges récurrentes dans Dépenses pour les voir venir.": "Add your recurring charges in Spending to see them coming.",
+  "en retard": "late",
+  "Total, retards compris": "Total, late ones included",
+  "À faire": "To do",
+  "{n} chose(s) à faire": "{n} thing(s) to do",
+  "Tout est à jour.": "Everything is up to date.",
+  "{n} transaction(s) sans catégorie": "{n} transaction(s) without a category",
+  "{n} catégorie(s) devinée(s) à vérifier": "{n} guessed categor(y/ies) to check",
+  "{n} banque(s) à reconnecter": "{n} bank(s) to reconnect",
+  "Voir": "View",
   "Mode clair": "Light mode",
   "Mode sombre": "Dark mode",
   "il y a {n} min": "{n} min ago",
@@ -1676,6 +1806,29 @@ function SavingsBalanceChart({ data }) {
     return () => chartRef.current && chartRef.current.destroy();
   }, [data, LANG, themeV]);
   return <canvas ref={canvasRef} height="80"></canvas>;
+}
+
+// What's left of the day-to-day budget, day by day: actual (up to today) against a steady pace.
+function DailyLeftChart({ actual, steady, labels }) {
+  const canvasRef = useRef(null); const chartRef = useRef(null);
+  const themeV = useThemeVersion();
+  useEffect(() => {
+    Chart.defaults.color = cssVar("--ink-soft"); Chart.defaults.borderColor = cssVar("--rule"); Chart.defaults.font.family = "Geist, system-ui, -apple-system, Segoe UI, sans-serif";
+    if (chartRef.current) chartRef.current.destroy();
+    const blue = cssVar("--blue");
+    chartRef.current = new Chart(canvasRef.current, {
+      type: "line",
+      data: { labels, datasets: [
+        { label: t("Reste"), data: actual, borderColor: blue, backgroundColor: currentTheme() === "dark" ? "rgba(96,165,250,0.14)" : "rgba(59,130,246,0.10)", fill: true, tension: 0.2, pointRadius: 0, borderWidth: 2.5, spanGaps: false },
+        { label: t("Rythme régulier"), data: steady, borderColor: cssVar("--ink-soft"), borderDash: [6, 4], borderWidth: 1.5, pointRadius: 0, fill: false },
+      ]},
+      options: { responsive: true, maintainAspectRatio: false, interaction: { mode: "index", intersect: false },
+        plugins: { legend: { display: false }, tooltip: { callbacks: { title: (items) => t("Jour {d}", { d: items[0].label }), label: (c) => c.parsed.y === null ? "" : t("{label} : {amt}", { label: c.dataset.label, amt: fmt(Math.round(c.parsed.y)) }) } } },
+        scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 8 } }, y: { ticks: { callback: (v) => fmt(v), maxTicksLimit: 5 } } } },
+    });
+    return () => chartRef.current && chartRef.current.destroy();
+  }, [JSON.stringify(actual), JSON.stringify(steady), LANG, themeV]);
+  return <div style={{ position: "relative", height: 240 }}><canvas ref={canvasRef}></canvas></div>;
 }
 
 // Spending per month (savings and income excluded), selected month highlighted,
@@ -2892,6 +3045,13 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
   // The Edge Function `bank` fetches booked transactions every night into bank_transactions;
   // they are added here, to the budget their account feeds, the next time it is opened
   // (or right after "Synchroniser maintenant"), then marked as added once the budget is saved.
+  const [bankInfo, setBankInfo] = useState({ links: [], accounts: {} });
+  useEffect(() => {
+    Promise.all([
+      sb.from("bank_links").select("status, valid_until").eq("household_id", household.id).in("status", ["active", "expired"]),
+      sb.from("bank_accounts").select("id, name, iban_tail").eq("household_id", household.id),
+    ]).then(([l, a]) => setBankInfo({ links: l.data || [], accounts: Object.fromEntries((a.data || []).map((x) => [x.id, (x.name || t("Compte")) + (x.iban_tail ? " ··" + x.iban_tail : "")])) }));
+  }, [household.id]);
   const bankIngesting = useRef(false);
   const bankToConsume = useRef([]);
   const markBankConsumed = async (ids) => {
@@ -2972,6 +3132,12 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
     setTimeout(() => setTxErrors((e) => { const { [txId]: _, ...rest } = e; return rest; }), 6000);
   };
 
+  // "Toujours pour ce marchand": future imports of this merchant get this category.
+  const setMerchantRule = (tx, on) => {
+    const key = merchantKey(tx.label);
+    if (!key) return;
+    setCategoryRules((r) => { const { [key]: _, ...rest } = r; return on && tx.categoryId ? { ...rest, [key]: tx.categoryId } : rest; });
+  };
   const updateTransactionCategory = (m, txId, catId) => {
     if (catId === "__new__") {
       const name = window.prompt(t("Nom de la nouvelle catégorie ?"));
@@ -3383,49 +3549,159 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
         </div>
       )}
 
-      {view === "home" && (<React.Fragment>
-        <div className="home-hello">
-          <h1>{t(new Date().getHours() < 18 ? "Bonjour." : "Bonsoir.")} <em>{t("Voici {m}.", { m: monthInText(curMonthLabel).replace(/ \d{4}$/, "") })}</em></h1>
-          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-            <button className="month-action" onClick={() => { setView("depenses"); csvInputRef.current && csvInputRef.current.click(); }}>{t("↑ Importer un relevé")}</button>
-            <button className="month-action primary" onClick={() => { setView("depenses"); addManualTransaction(selectedMonth); setShowTransactions(true); }}>{t("+ Ajouter une dépense")}</button>
+      {view === "home" && (() => {
+        // ----- Dashboard of the selected month (the current month when opening the app) -----
+        const mObj = months.find((m) => m.id === selectedMonth);
+        const mKey = monthSortKey(mObj || {}) || todayKey;
+        const [yy, mm] = mKey.split("-").map(Number);
+        const dim = new Date(yy, mm, 0).getDate();
+        const dayNow = mKey === todayKey ? todayDay : mKey < todayKey ? dim : 0;
+        const daysLeft = mKey === todayKey ? dim - todayDay + 1 : mKey > todayKey ? dim : 0;
+        const txs = monthTransactions(selectedMonth);
+        const expenseIds = new Set(expenseCategories.map((c) => c.id));
+        const isSpend = (tx) => (expenseIds.has(tx.categoryId) || (!categories.some((c) => c.id === tx.categoryId) && Number(tx.amount) > 0));
+        const txDay = (tx) => { const d = dateToDayNumber(tx.date); if (d === null) return 1; return new Date(d * 86400000).getUTCDate(); };
+        // Day-to-day spending: recurring charges (rent, subscriptions…) are left out, like their budget.
+        const feeCats = new Set(recurringFees.map((f) => f.categoryId).filter(Boolean));
+        const isFixed = (tx) => !!tx.feeId || feeCats.has(tx.categoryId);
+        const fixedBudget = expenseCategories.filter((c) => feeCats.has(c.id)).reduce((sum, c) => sum + (Number(c.budget) || 0), 0);
+        const dayBudget = Math.max(0, monthBudgetTotal - fixedBudget);
+        const dayTxs = txs.filter((tx) => isSpend(tx) && !isFixed(tx));
+        const daySpent = dayTxs.reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0);
+        const steadyNow = dim ? dayBudget * dayNow / dim : 0;
+        const paceDelta = daySpent - steadyNow;
+        const left = monthBudgetTotal - curActualTotal;
+        const perDay = daysLeft > 0 ? left / daysLeft : null;
+        // Chart: left of the day-to-day budget at the end of each day.
+        const perDaySpent = Array(dim + 1).fill(0);
+        dayTxs.forEach((tx) => { perDaySpent[Math.min(dim, Math.max(1, txDay(tx)))] += Number(tx.amount) || 0; });
+        const labels = [], actual = [], steady = [];
+        let cum = 0;
+        for (let d = 1; d <= dim; d++) {
+          cum += perDaySpent[d];
+          labels.push(String(d));
+          actual.push(d <= dayNow ? Math.round((dayBudget - cum) * 100) / 100 : null);
+          steady.push(Math.round(dayBudget * (1 - d / dim) * 100) / 100);
+        }
+        // Savings rate, and its change from the previous month.
+        const rateOf = (id) => { const inc = monthIncome(id); return inc > 0 ? (monthSavings(id) / inc) * 100 : null; };
+        const prevMonth = sortedMonths[curIdx - 1];
+        const rate = rateOf(selectedMonth), prevRate = prevMonth ? rateOf(prevMonth.id) : null;
+        // Compared with your habit: spending so far this month against the average of the
+        // previous 3 months at the same day of the month.
+        const pastMonths = sortedMonths.filter((m) => monthSortKey(m) && monthSortKey(m) < mKey && monthActualTotal(m.id) > 0).slice(-3);
+        const habitRows = pastMonths.length === 0 ? [] : [...expenseCategories.map((c) => ({ id: c.id, name: c.name })), { id: "__none__", name: t("Non catégorisé") }].map((c) => {
+          const inCat = (tx) => c.id === "__none__" ? (!categories.some((x) => x.id === tx.categoryId) && Number(tx.amount) > 0) : tx.categoryId === c.id;
+          const upTo = (list) => list.filter((tx) => inCat(tx) && txDay(tx) <= Math.max(dayNow, 1)).reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0);
+          const spent = upTo(txs);
+          const habit = pastMonths.reduce((sum, m) => sum + upTo(monthTransactions(m.id)), 0) / pastMonths.length;
+          return { ...c, spent, habit, gap: spent - habit };
+        }).filter((r) => r.spent > 0.5 || r.habit > 0.5).sort((a, b) => b.gap - a.gap).slice(0, 4);
+        const aboveCount = habitRows.filter((r) => r.gap > Math.max(5, r.habit * 0.1)).length;
+        // Upcoming: recurring charges due in the next 7 days, and late ones.
+        const upcoming = mKey !== todayKey ? [] : recurringFees.map((f) => ({ f, status: feeStatus(f), day: Math.min(dim, Number(f.dayOfMonth) || 1) }))
+          .filter((x) => x.status === "overdue" || (x.status === "upcoming" && x.day - todayDay <= 7))
+          .sort((a, b) => a.day - b.day);
+        const upcomingTotal = upcoming.reduce((sum, x) => sum + (Number(x.f.amount) || 0), 0);
+        // To do.
+        const noCat = txs.filter((tx) => !categories.some((c) => c.id === tx.categoryId)).length;
+        const toVerify = txs.filter((tx) => categories.some((c) => c.id === tx.categoryId) && (tx.categorySource === "keyword" || tx.categorySource === "internal")).length;
+        const banksToFix = bankInfo.links.filter((l) => l.status === "expired" || (l.valid_until && Date.parse(l.valid_until) < Date.now())).length;
+        const todo = [
+          noCat > 0 && { key: "none", text: t("{n} transaction(s) sans catégorie", { n: noCat }), go: () => { setView("depenses"); showInTransactions("__none__"); } },
+          toVerify > 0 && { key: "check", text: t("{n} catégorie(s) devinée(s) à vérifier", { n: toVerify }), go: () => { setView("depenses"); showInTransactions("__check__"); } },
+          banksToFix > 0 && { key: "bank", text: t("{n} banque(s) à reconnecter", { n: banksToFix }), go: () => setView("banques") },
+        ].filter(Boolean);
+        const pill = (v, good, text) => <span className={"dash-pill " + (good ? "good" : "bad")}>{text}</span>;
+        const shortDay = (d) => d + " " + monthName(mm - 1).toLowerCase();
+        return (<React.Fragment>
+          <div className="home-hello">
+            <h1>{t(new Date().getHours() < 18 ? "Bonjour." : "Bonsoir.")} <em>{t("Voici {m}.", { m: monthInText(curMonthLabel).replace(/ \d{4}$/, "") })}</em></h1>
+            <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+              <button className="month-action" onClick={() => { setView("depenses"); csvInputRef.current && csvInputRef.current.click(); }}>{t("↑ Importer un relevé")}</button>
+              <button className="month-action primary" onClick={() => { setView("depenses"); addManualTransaction(selectedMonth); setShowTransactions(true); }}>{t("+ Ajouter une dépense")}</button>
+            </div>
           </div>
-        </div>
-        <div className="home-grid">
-          <button className="home-card sand" onClick={() => goTo("depenses")}>
-            <span className="home-kicker"><span>{t("Dépenses · {m}", { m: curMonthLabel })}</span><span>{t("Ouvrir →")}</span></span>
-            <span className="home-big">{fmt(Math.round(curActualTotal))}</span>
-            <span className="home-line">{t("dépensés sur un budget de")} <strong style={{ color: "var(--ink)" }}>{fmt(Math.round(monthBudgetTotal))}</strong></span>
-            <span className="bar-track"><span className={"bar-fill " + (monthBudgetTotal > 0 && Math.abs(curActualTotal - monthBudgetTotal) < 0.5 ? "reached" : curActualTotal > monthBudgetTotal ? "over" : "")} style={{ display: "block", width: Math.min(100, monthBudgetTotal > 0 ? (curActualTotal / monthBudgetTotal) * 100 : 0) + "%" }}></span></span>
-            <span style={{ display: "flex", justifyContent: "space-between", gap: 10, fontSize: 14, flexWrap: "wrap" }}>
-              {monthBudgetTotal > 0 && Math.abs(curActualTotal - monthBudgetTotal) < 0.5
-                ? <strong style={{ color: "var(--gold)" }}>{t("Budget atteint")}</strong>
-                : curActualTotal > monthBudgetTotal
-                ? <strong style={{ color: "var(--red)" }}>{t("Budget dépassé de {amt}", { amt: fmt(Math.round(curActualTotal - monthBudgetTotal)) })}</strong>
-                : <strong style={{ color: "var(--green)" }}>{t("Il reste {amt} de budget", { amt: fmt(Math.round(monthBudgetTotal - curActualTotal)) })}</strong>}
-              <span style={{ color: "var(--ink-soft)" }}>{t("{n} poste(s) au-dessus", { n: overCount })}</span>
-            </span>
-            <span className="home-stats">
-              <span><span className="hero-label" style={{ display: "block" }}>{t("Revenus")}</span><span className="hero-num" style={{ fontSize: 18 }}>{fmt(Math.round(curIncomeTotal))}</span></span>
-              <span><span className="hero-label" style={{ display: "block" }}>{t("Épargné")}</span><span className="hero-num" style={{ fontSize: 18 }}>{fmt(Math.round(curSavings))}</span></span>
-              <span><span className="hero-label" style={{ display: "block" }}>{t("Reste")}</span><span className="hero-num" style={{ fontSize: 18, color: curRestant >= 0 ? "var(--amber)" : "var(--red)" }}>{fmt(Math.round(curRestant))}</span></span>
-            </span>
-          </button>
-          <button className="home-card" onClick={() => setView("epargne")}>
-            <span className="home-kicker"><span>{t("Épargne · {n} compte(s)", { n: savingsList.length })}</span><span>{t("Ouvrir →")}</span></span>
-            <span className="home-big" style={{ color: "var(--ink)" }}>{fmt(Math.round(savingsTotal))}</span>
-            {homeSav && homeSav.change !== null
-              ? <span className="home-line"><strong style={{ color: homeSav.change >= 0 ? "var(--green)" : "var(--red)" }}>{homeSav.change >= 0 ? "+" : ""}{fmt(Math.round(homeSav.change))}</strong> {t("en {m} sur {acc}", { m: monthInText(homeSav.label), acc: homeSav.name })}</span>
-              : <span className="home-line">{t(savingsList.length ? "Total de vos comptes d'épargne" : "Ajoutez vos comptes d'épargne pour suivre leur solde")}</span>}
-            {homeSpark && <svg width="100%" height="96" viewBox="0 0 500 96" preserveAspectRatio="none" aria-hidden="true"><polygon points={homeSpark + " 500,96 0,96"} fill="var(--blue-soft)"></polygon><polyline points={homeSpark} fill="none" stroke="var(--gold)" strokeWidth="3" strokeLinejoin="round"></polyline></svg>}
-            <span style={{ marginTop: "auto", display: "flex", gap: 8, flexWrap: "wrap" }}>
-              {savingsList.map((a) => a.last
-                ? <span key={a.key} className="chip">{a.acc.label} · {fmt(Math.round(a.last.balance))}</span>
-                : <span key={a.key} className="chip dashed">{a.acc.label} · {t("à compléter")}</span>)}
-            </span>
-          </button>
-        </div>
-      </React.Fragment>)}
+
+          <div className="dash-kpis">
+            <button className="dash-card" onClick={() => goTo("depenses")}>
+              <span className="dash-head"><span>{t("Reste à dépenser")}</span>{perDay !== null && left > 0 && <span className="dash-pill">{t("{amt}/jour", { amt: fmt(Math.round(perDay)) })}</span>}</span>
+              <span className={"dash-big" + (left < 0 ? " neg" : "")}>{fmt(Math.round(left))}</span>
+              <span className="dash-strong">{daysLeft > 0 ? t("Jusqu'au {d} · {n} jour(s)", { d: shortDay(dim), n: daysLeft }) : left < 0 ? t("Budget dépassé") : t("Mois terminé")}</span>
+              <span className="dash-sub">{t("{spent} dépensés sur {budget} de budget", { spent: fmt(Math.round(curActualTotal)), budget: fmt(Math.round(monthBudgetTotal)) })}</span>
+            </button>
+            <button className="dash-card" onClick={() => goTo("depenses")}>
+              <span className="dash-head"><span>{t("Dépenses courantes")}</span>{dayNow > 0 && dayBudget > 0 && pill(paceDelta, paceDelta <= 0, (paceDelta > 0 ? "+" : "−") + fmt(Math.abs(Math.round(paceDelta))))}</span>
+              <span className="dash-big">{fmt(Math.round(daySpent))}</span>
+              <span className="dash-strong" style={{ color: dayBudget > 0 && dayNow > 0 ? (paceDelta <= 0 ? "var(--green)" : "var(--red)") : undefined }}>
+                {dayBudget <= 0 ? t("Pas de budget") : dayNow === 0 ? t("Mois pas commencé") : paceDelta <= 0 ? t("✓ Dans le rythme") : t("Au-dessus du rythme")}
+              </span>
+              <span className="dash-sub">{dayBudget > 0 ? t("Rythme régulier au jour {d} : {amt}", { d: dayNow, amt: fmt(Math.round(steadyNow)) }) : ""}{fixedBudget > 0 ? (dayBudget > 0 ? " · " : "") + t("charges récurrentes à part") : ""}</span>
+            </button>
+            <button className="dash-card" onClick={() => setView("epargne")}>
+              <span className="dash-head"><span>{t("Épargne")}</span></span>
+              <span className="dash-big">{fmt(Math.round(curSavings))}</span>
+              <span className="dash-strong">{t("mis de côté ce mois-ci")}</span>
+              <span className="dash-sub">{savingsList.length ? t("{amt} sur {n} compte(s) d'épargne", { amt: fmt(Math.round(savingsTotal)), n: savingsList.length }) : t("Ajoutez vos comptes d'épargne pour suivre leur solde")}</span>
+            </button>
+            <div className="dash-card">
+              <span className="dash-head"><span>{t("Taux d'épargne")}</span>{rate !== null && prevRate !== null && pill(rate - prevRate, rate >= prevRate, (rate >= prevRate ? "+" : "−") + Math.abs(Math.round(rate - prevRate)) + " " + t("pts"))}</span>
+              <span className="dash-big">{rate === null ? "—" : Math.round(rate) + " %"}</span>
+              <span className="dash-strong">{t("Revenus : {amt}", { amt: fmt(Math.round(curIncomeTotal)) })}</span>
+              <span className="dash-sub">{rate === null ? t("Pas encore de revenus ce mois-ci") : prevRate !== null ? t("{p} % le mois précédent", { p: Math.round(prevRate) }) : t("part des revenus mise de côté")}</span>
+            </div>
+          </div>
+
+          {dayBudget > 0 && (
+            <div className="panel dash-panel">
+              <div className="dash-title">{t("Reste pour les dépenses courantes, jour par jour")}</div>
+              <div className="dash-subtitle">{t("Budget sans les charges récurrentes : {amt}", { amt: fmt(Math.round(dayBudget)) })}</div>
+              <DailyLeftChart actual={actual} steady={steady} labels={labels} />
+              <div className="dash-legend"><span><i className="lg-line"></i>{t("Reste")}</span><span><i className="lg-dash"></i>{t("Rythme régulier")}</span></div>
+            </div>
+          )}
+
+          <div className="dash-grid">
+            <div className="panel dash-panel">
+              <div className="dash-title" style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>{t("Comparé à l'habitude")}{aboveCount > 0 && <span className="dash-pill bad">{t("{n} au-dessus", { n: aboveCount })}</span>}</div>
+              <div className="dash-subtitle">{pastMonths.length ? t("À la même date, moyenne des {n} mois précédents", { n: pastMonths.length }) : t("Disponible après un premier mois complet")}</div>
+              {habitRows.map((r) => {
+                const max = Math.max(r.spent, r.habit, 1) * 1.1;
+                const over = r.gap > Math.max(5, r.habit * 0.1);
+                return (
+                  <div key={r.id} className="habit-row">
+                    <div className="cat-head"><span className="cat-name">{r.name}</span><span className="cat-amt"><strong>{fmt(Math.round(r.spent))}</strong></span></div>
+                    <div className="habit-track"><span className={"habit-fill" + (over ? " over" : "")} style={{ width: (r.spent / max) * 100 + "%" }}></span><span className="habit-mark" style={{ left: (r.habit / max) * 100 + "%" }}></span></div>
+                    <div className="dash-sub">{over ? "⚠ " : ""}{r.gap >= 0 ? "+" : "−"}{fmt(Math.abs(Math.round(r.gap)))} {r.gap >= 0 ? t("au-dessus") : t("en dessous")} · {t("habitude {amt}", { amt: fmt(Math.round(r.habit)) })}</div>
+                  </div>
+                );
+              })}
+              {habitRows.length > 0 && <div className="dash-sub" style={{ marginTop: 6 }}>{t("Barre : dépensé · trait : votre habitude à date")}</div>}
+              <button className="dash-link" onClick={() => goTo("depenses")}>{t("Toutes les catégories →")}</button>
+            </div>
+            <div className="panel dash-panel">
+              <div className="dash-title">{t("À venir")}</div>
+              <div className="dash-subtitle">{mKey === todayKey ? t("Charges récurrentes des 7 prochains jours") : t("Pour le mois en cours seulement")}</div>
+              {upcoming.length === 0 && <div className="dash-sub">{recurringFees.length ? t("Rien de prévu dans les 7 prochains jours.") : t("Ajoutez vos charges récurrentes dans Dépenses pour les voir venir.")}</div>}
+              {upcoming.map(({ f, status, day }) => (
+                <div key={f.id} className="up-row">
+                  <span className="up-date">{shortDay(day)}</span>
+                  <span className="up-label">{f.label || t("Sans libellé")}{status === "overdue" && <span className="dash-pill bad" style={{ marginLeft: 8 }}>{t("en retard")}</span>}</span>
+                  <span className="up-amt">{fmtCents(Number(f.amount) || 0)}</span>
+                </div>
+              ))}
+              {upcoming.length > 0 && <div className="up-total"><span>{t("Total, retards compris")}</span><strong>{fmtCents(upcomingTotal)}</strong></div>}
+            </div>
+            <div className="panel dash-panel">
+              <div className="dash-title">{t("À faire")}</div>
+              <div className="dash-subtitle">{todo.length ? t("{n} chose(s) à faire", { n: todo.length }) : t("Tout est à jour.")}</div>
+              {todo.map((x) => (
+                <div key={x.key} className="todo-row"><span>{x.text}</span><button className="tx-btn" onClick={x.go}>{t("Voir")}</button></div>
+              ))}
+            </div>
+          </div>
+        </React.Fragment>);
+      })()}
 
       {view === "banques" && <BanksPanel household={household} members={members || []} notice={bankNotice} onSynced={ingestBankTransactions} />}
 
@@ -4138,6 +4414,8 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
                 if (added.length) groups.push({ key: "added", title: t("Ajoutée(s) à l'instant"), items: added });
               } else groups.push({ key: "all", title: null, items: shown });
 
+              const shortTxDate = (date) => { const d = dateToDayNumber(date); if (d === null) return "—"; const x = new Date(d * 86400000); return String(x.getUTCDate()).padStart(2, "0") + "/" + String(x.getUTCMonth() + 1).padStart(2, "0"); };
+              const txSource = (tx) => tx.bankRef ? (bankInfo.accounts[tx.bankRef.split(":")[0]] || t("Banque")) : tx.importSig ? t("Relevé importé") : t("Saisie manuelle");
               const renderRow = (tx) => {
                 const open = openTx === tx.id;
                 const cat = catOf(tx);
@@ -4149,20 +4427,45 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
                       <input type="checkbox" className="tx-check" aria-label={t("Sélectionner « {tx} »", { tx: prettyTxLabel(tx.label) })} checked={!!selectedTx[tx.id]}
                         onChange={() => setSelectedTx((sel) => ({ ...sel, [tx.id]: !sel[tx.id] }))} />
                     )}
-                    <button type="button" className="tx-line" title={tx.label} onClick={() => selectMode ? setSelectedTx((sel) => ({ ...sel, [tx.id]: !sel[tx.id] })) : setOpenTx(open ? null : tx.id)}>
-                      <span className="tx-name">
-                        {tx.recurring && <span className="tx-rec" title={t("Récurrente")}>🔁</span>}
-                        {prettyTxLabel(tx.label) || <em>{t("Sans libellé")}</em>}
-                      </span>
-                      <span
-                        className={"tx-chip" + (!cat ? " none" : toCheck(tx) ? " check" : "")}
-                        style={cat && !toCheck(tx) ? chipColors(cat.id) : undefined}
-                        title={cat ? t(CATEGORY_SOURCE_LABELS[tx.categorySource] || "") : t("Aucune catégorie")}
-                      >
-                        {cat ? cat.name : t("Sans catégorie")}{toCheck(tx) ? " ?" : ""}
-                      </span>
+                    <div className="tx-grid">
+                      <span className="tx-date">{shortTxDate(tx.date)}</span>
+                      <div className="tx-desc">
+                        <button type="button" className="tx-line" title={tx.label} onClick={() => selectMode ? setSelectedTx((sel) => ({ ...sel, [tx.id]: !sel[tx.id] })) : setOpenTx(open ? null : tx.id)}>
+                          <span className="tx-name">
+                            {tx.recurring && <span className="tx-rec" title={t("Récurrente")}>🔁</span>}
+                            {prettyTxLabel(tx.label) || <em>{t("Sans libellé")}</em>}
+                          </span>
+                        </button>
+                        <div className="tx-meta">
+                          <span className="tx-date-m">{shortTxDate(tx.date)} ·</span>
+                          <span>{txSource(tx)}</span>
+                          {!cat && <span className="tx-badge bad">{t("À trier")}</span>}
+                          {toCheck(tx) && !selectMode && (
+                            <button type="button" className="tx-badge warn" title={t("La catégorie sera retenue pour ce marchand")} onClick={() => updateTransactionCategory(selectedMonth, tx.id, tx.categoryId)}>{t("Devinée · confirmer ✓")}</button>
+                          )}
+                          {toCheck(tx) && selectMode && <span className="tx-badge warn">{t("Devinée")}</span>}
+                        </div>
+                      </div>
+                      <div className="tx-catcell">
+                        {selectMode ? (
+                          <span className={"tx-chip" + (!cat ? " none" : "")} style={cat ? chipColors(cat.id) : undefined}>{cat ? cat.name : t("Sans catégorie")}</span>
+                        ) : (
+                          <select className={"tx-catsel" + (!cat ? " empty" : "")} aria-label={t("Catégorie de « {tx} »", { tx: prettyTxLabel(tx.label) })} value={cat ? tx.categoryId : ""}
+                            onChange={(e) => updateTransactionCategory(selectedMonth, tx.id, e.target.value)}>
+                            <option value="">{t("Choisir…")}</option>
+                            {categories.map((c) => (<option key={c.id} value={c.id}>{c.name}</option>))}
+                            <option value="__new__">{t("+ Nouvelle catégorie…")}</option>
+                          </select>
+                        )}
+                        {cat && !selectMode && merchantKey(tx.label) && (
+                          <label className="tx-always">
+                            <input type="checkbox" checked={categoryRules[merchantKey(tx.label)] === tx.categoryId} onChange={(e) => setMerchantRule(tx, e.target.checked)} />
+                            {t("Toujours pour ce marchand")}
+                          </label>
+                        )}
+                      </div>
                       <span className={"tx-amt" + (amount < 0 ? " in" : "")}>{amount < 0 ? "+" : amount > 0 ? "−" : ""}{fmtCents(Math.abs(amount))}</span>
-                    </button>
+                    </div>
                     </div>
                     {open && !selectMode && (
                       <div className="tx-edit">
@@ -4294,12 +4597,15 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
                   ) : all.length === 0 ? (
                     <div className="import-hint" style={{ padding: "16px 0" }}>{t("Aucune transaction ne correspond.")}</div>
                   ) : (
-                    groups.map((g) => (
-                      <div key={g.key} className="tx-group">
-                        {g.title && <div className="tx-day">{g.title}</div>}
-                        {g.items.map(renderRow)}
-                      </div>
-                    ))
+                    <div className={"tx-table" + (selectMode ? " selecting" : "")}>
+                      <div className="tx-thead" aria-hidden="true"><span>{t("Date")}</span><span>{t("Libellé")}</span><span>{t("Catégorie")}</span><span style={{ textAlign: "right" }}>{t("Montant")}</span></div>
+                      {groups.map((g) => (
+                        <div key={g.key} className="tx-group">
+                          {g.title && (g.key === "none" || g.key === "added") && <div className="tx-day">{g.title}</div>}
+                          {g.items.map(renderRow)}
+                        </div>
+                      ))}
+                    </div>
                   )}
                   {limited && (
                     <button type="button" className="tx-more" onClick={() => setTxShowAll(true)}>{t("Voir les {n} transactions", { n: all.length })}</button>
