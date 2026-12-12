@@ -241,8 +241,19 @@ Deno.serve(async (req) => {
       if (!cfg?.token || token !== cfg.token) return json({ error: "forbidden" }, 403);
       if (action === "health") {
         // Checks the key and the application ID, and which of our banks Enable Banking lists.
-        const banks = await aspspList();
-        return json({ ok: true, banks: banks.length, ours: banks.filter((b: any) => /bourso|lcl|credit lyonnais/i.test(b.name)) });
+        const r = await eb("GET", `/aspsps?country=${COUNTRY}`);
+        const all = r.aspsps || [];
+        const ours = all.filter((b: any) => /bourso|lcl|cr[eé]dit lyonnais/i.test(b.name))
+          .map((b: any) => Object.fromEntries(Object.entries(b).filter(([k]) => k !== "logo")));
+        return json({ ok: true, banks: all.length, ours });
+      }
+      if (action === "diag") {
+        // Application state and the shape of one consent (no personal data), to debug a bank that shares no accounts.
+        const app = await eb("GET", "/application").catch((e) => ({ error: String(e.message) }));
+        const { data: link } = await admin.from("bank_links").select("session_id, aspsp_name").eq("id", body.link_id).maybeSingle();
+        const ses = link?.session_id ? await eb("GET", `/sessions/${encodeURIComponent(link.session_id)}`).catch((e) => ({ error: String(e.message) })) : null;
+        const pick = (o: any) => o && Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Array.isArray(v) ? `array(${v.length})` : v && typeof v === "object" ? Object.keys(v) : v]));
+        return json({ app: { active: app.active, environment: app.environment, restricted: app.restricted, keys: Object.keys(app || {}), error: app.error }, session: pick(ses), access: ses?.access });
       }
       if (action === "diag") {
         // Application state and the shape of one consent (no personal data), to debug a bank that shares no accounts.
