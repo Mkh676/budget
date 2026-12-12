@@ -698,6 +698,8 @@ const EN = {
   "Chargement…": "Loading…",
   "Chargement du budget…": "Loading the budget…",
   "Réessayer": "Try again",
+  "↻ Banques": "↻ Banks",
+  "Les transactions arrivent automatiquement de vos banques": "Transactions arrive automatically from your banks",
   "À trier": "To sort",
   "Devinée · confirmer ✓": "Guessed · confirm ✓",
   "Devinée": "Guessed",
@@ -3511,7 +3513,6 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
             <button className={view === "banques" ? "active" : ""} onClick={() => setView("banques")}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 10 12 4l9 6"></path><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8"></path><path d="M3 20h18"></path></svg>{t("Banques")}</button>
           </nav>
           <div className="appbar-actions">
-            <input ref={csvInputRef} type="file" accept=".csv,.txt,.tsv,text/csv,text/plain" onChange={handleCsvFile} style={{ display: "none" }} />
             <SyncStatus household={household} onOpen={() => setView("banques")} />
             <LangSwitch lang={lang} onChange={onLang} />
             <ThemeToggle />
@@ -3618,7 +3619,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
           <div className="home-hello">
             <h1>{t(new Date().getHours() < 18 ? "Bonjour." : "Bonsoir.")} <em>{t("Voici {m}.", { m: monthInText(curMonthLabel).replace(/ \d{4}$/, "") })}</em></h1>
             <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-              <button className="month-action" onClick={() => { setView("depenses"); csvInputRef.current && csvInputRef.current.click(); }}>{t("↑ Importer un relevé")}</button>
+              <button className="month-action" onClick={() => setView("banques")}>{t("↻ Banques")}</button>
               <button className="month-action primary" onClick={() => { setView("depenses"); addManualTransaction(selectedMonth); setShowTransactions(true); }}>{t("+ Ajouter une dépense")}</button>
             </div>
           </div>
@@ -4062,8 +4063,8 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
         <button className="month-action" onClick={addMonth}>{t("+ Ajouter un mois")}</button>
         <button className="month-action" onClick={() => renameMonth(selectedMonth)}>{t("✎ Renommer")}</button>
         <button className="month-action danger" disabled={months.length <= 1} onClick={() => removeMonth(selectedMonth)}>{t("✕ Supprimer")}</button>
-        <button className="month-action primary" style={{ marginLeft: "auto" }} onClick={() => csvInputRef.current && csvInputRef.current.click()} title={t("Importer un relevé CSV du compte courant (les lignes vont dans le mois de leur date)")}>
-          {t("↑ Importer un relevé")}
+        <button className="month-action primary" style={{ marginLeft: "auto" }} onClick={() => setView("banques")} title={t("Les transactions arrivent automatiquement de vos banques")}>
+          {t("↻ Banques")}
         </button>
       </div>
 
@@ -4618,6 +4619,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
         )}
       </div>
 
+      {monthImportFiles.length > 0 && (
       <div className="panel">
         <div className="panel-title" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", cursor: "pointer" }} onClick={() => setShowImportFiles((v) => !v)}>
           <span>{t("Relevés importés pour {m} ({n})", { m: curMonthLabel, n: monthImportFiles.length })}</span>
@@ -4641,6 +4643,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
           )
         )}
       </div>
+      )}
 
 
       <div className="charts">
