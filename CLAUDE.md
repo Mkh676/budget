@@ -39,6 +39,11 @@ proche qui porte le même nom de famille.
   la ligne est marquée « Épargne · comptée dans le Foyer » ; elle s'ajoute à l'« Épargné » du Foyer
   (mais pas au « Reste » du Foyer, puisque l'argent n'est pas sorti de ses comptes).
 
+- **Les virements internes doivent se solder** : chaque ligne « Virement interne » a sa contrepartie
+  sur un autre compte connecté le même jour (ou, pour une ligne saisie à la main, un montant opposé
+  le même jour). Le récap de l'onglet Dépenses affiche « ✓ Soldés » ou « ⚠ n non soldé(s) · écart X € » :
+  une ligne non soldée signale un problème d'affectation (filtre « Virements non soldés »).
+
 Les lignes classées à la main par l'utilisateur ne sont jamais modifiées automatiquement ; le
 badge ⇄ permet de basculer une ligne entre épargne et virement interne.
 
