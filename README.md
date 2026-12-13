@@ -5,13 +5,9 @@ no build step) backed by Supabase for shared, multi-user data.
 
 ## Deploy
 
-This is a static site — no `npm install`, no build command needed.
-`netlify.toml` already tells Netlify to just publish the repo root as-is.
-
-To connect it on Netlify:
-1. Netlify → Add new site → Import an existing project → GitHub → select this repo
-2. Leave build command empty, publish directory `.` (already set in netlify.toml)
-3. Deploy
+This is a static site — no `npm install`, no build command needed. It is
+published with GitHub Pages from the `main` branch at
+https://mkh676.github.io/budget/ (the bank connection redirects back there).
 
 ## Configuration
 
