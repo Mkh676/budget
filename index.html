@@ -603,6 +603,7 @@
   .sav-total-label { font-size: 13px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-soft); }
   .sav-total-amt { font-family: var(--font-mono); font-size: 44px; font-weight: 600; line-height: 1.1; color: var(--ink); }
   @media (max-width: 600px) { .sav-total-amt { font-size: 34px; } }
+  .tx-scope { margin: 0 0 12px; }
   .tx-badge { display: inline-flex; align-items: center; padding: 1px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; border: none; font-family: inherit; }
   .tx-badge.bad { background: var(--red-soft); color: var(--red-ink); }
   .tx-badge.warn { background: var(--amber-soft); color: var(--amber); }
@@ -720,6 +721,12 @@ const EN = {
   "Chargement…": "Loading…",
   "Chargement du budget…": "Loading the budget…",
   "Réessayer": "Try again",
+  "{n} transaction(s) sur {total} · dépenses {out} · rentrées {in}": "{n} transaction(s) of {total} · spent {out} · received {in}",
+  "{n} en {y}": "{n} in {y}",
+  "Transactions affichées": "Transactions shown",
+  "Cette paie": "This pay period",
+  "Ce mois": "This month",
+  "Toute l'année {y}": "Whole year {y}",
   "reçu(s) en {m}": "received in {m}",
   "Salaire de ce mois pris en attendant l'import de {m}": "This month's salary used until {m} is imported",
   "Un salaire reçu un mois compte dans les revenus du mois suivant": "A salary received in one month counts as the next month's income",
@@ -2500,6 +2507,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
   }, [household.id]);
   // Transaction list: search (keyword or amount), category filter, sort.
   const [txQuery, setTxQuery] = useState("");
+  const [txYear, setTxYear] = useState(false); // transactions list: the period shown (false) or its whole year
   const [txCatFilter, setTxCatFilter] = useState(""); // "" = all, "__none__" = uncategorized, else a category id
   const [txSort, setTxSort] = useState("default");
   const [openTx, setOpenTx] = useState(null); // transaction whose edit form is open
@@ -2734,7 +2742,17 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const monthTransactions = (m) => (isCycleId(m) ? cycleTx[m] || [] : transactions[m] || []);
+  // Every line of a year, by date (or by its month tab when it has none): the "Toute l'année" list.
+  const txByYear = useMemo(() => {
+    const map = {};
+    for (const [mid, list] of Object.entries(transactions)) {
+      const mo = months.find((x) => x.id === mid), mk = mo ? monthSortKey(mo) : null;
+      for (const x of list || []) { const k = txMonthKey(x, mk); if (k) (map[k.slice(0, 4)] = map[k.slice(0, 4)] || []).push(x); }
+    }
+    return map;
+  }, [transactions, months]);
+  const isYearId = (id) => typeof id === "string" && id.startsWith("year:");
+  const monthTransactions = (m) => (isCycleId(m) ? cycleTx[m] || [] : isYearId(m) ? txByYear[m.slice(5)] || [] : transactions[m] || []);
   const categoryTotal = (m, catId) => monthTransactions(m).filter((t) => t.categoryId === catId).reduce((s, t) => s + t.amount, 0);
   // Spending is money going out. Money coming in under a spending category (a refund, a friend
   // paying back) is income, not less spending: +150 received and 140 spent = 140 spent. Except
@@ -2802,7 +2820,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
     return months.find((x) => monthSortKey(x) === key)?.id || null;
   };
   // The month tab that holds a transaction (when a cycle is shown, it can be any of them).
-  const txMonth = (m, txId) => (isCycleId(m) ? Object.keys(transactions).find((k) => (transactions[k] || []).some((x) => x.id === txId)) || m : m);
+  const txMonth = (m, txId) => (isCycleId(m) || isYearId(m) ? Object.keys(transactions).find((k) => (transactions[k] || []).some((x) => x.id === txId)) || m : m);
 
   // Salaire transactions are money received (negative app-amount) — flip sign for income.
   // Salary received in month M counts in month M+1 (see shiftMonthKey); pay cycles keep their own lines.
@@ -3938,7 +3956,14 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
     return j >= 0 ? j : cycles.length - 1;
   })();
   const curCycle = inCycle ? cycles[cycleIdx] : null;
+  // Year of the period shown, for the "Toute l'année" transactions list.
+  const viewYear = (() => {
+    if (inCycle) return curCycle ? dayToIso(curCycle.start).slice(0, 4) : null;
+    const mo = months.find((x) => x.id === selectedMonth), k = mo ? monthSortKey(mo) : null;
+    return k ? k.slice(0, 4) : null;
+  })();
   const viewId = inCycle ? curCycle.id : selectedMonth;
+  const txListId = txYear && viewYear ? "year:" + viewYear : viewId; // the transactions list: this period or its whole year
   const shortDate = (d) => {
     const x = new Date(d * 86400000);
     const names = LANG === "en" ? ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
@@ -5096,12 +5121,18 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
       <div className="panel tx-panel" id="tx-panel">
         <div className="panel-title tx-head" onClick={() => setShowTransactions((v) => !v)}>
           <span>{t("Transactions")}</span>
-          <span className="tx-head-side">{t(inCycle ? "{n} sur cette paie" : "{n} ce mois", { n: monthTransactions(viewId).length })} · <span className="tx-toggle">{t(showTransactions ? "Masquer ▲" : "Voir ▼")}</span></span>
+          <span className="tx-head-side">{txYear && viewYear ? t("{n} en {y}", { n: monthTransactions(txListId).length, y: viewYear }) : t(inCycle ? "{n} sur cette paie" : "{n} ce mois", { n: monthTransactions(txListId).length })} · <span className="tx-toggle">{t(showTransactions ? "Masquer ▲" : "Voir ▼")}</span></span>
         </div>
         {showTransactions && (
           <div className="tx-body">
+            {viewYear && (
+              <div className="period-toggle tx-scope" role="group" aria-label={t("Transactions affichées")}>
+                <button type="button" className={!txYear ? "on" : ""} aria-pressed={!txYear} onClick={() => setTxYear(false)}>{t(inCycle ? "Cette paie" : "Ce mois")}</button>
+                <button type="button" className={txYear ? "on" : ""} aria-pressed={txYear} onClick={() => setTxYear(true)}>{t("Toute l'année {y}", { y: viewYear })}</button>
+              </div>
+            )}
             {(() => {
-              const everything = monthTransactions(viewId);
+              const everything = monthTransactions(txListId);
               // Search: keyword in the label (accents/case ignored), or an amount / amount range.
               const amountTest = parseAmountQuery(txQuery);
               const words = normText(txQuery).split(" ").filter(Boolean);
@@ -5192,7 +5223,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
                           {tx.saveAcct && cat && (cat.id === epargneCat?.id || cat.id === transferCat?.id) && (
                             <button type="button" className="tx-badge sav" disabled={selectMode}
                               title={t("Cliquer pour basculer entre « épargne » et « virement interne »")}
-                              onClick={() => toggleSavingsLine(viewId, tx)}>
+                              onClick={() => toggleSavingsLine(txListId, tx)}>
                               {tx.saveAcct === "int" ? t("Virement interne")
                                 : t(space.kind === "household" ? "Épargne commune" : "Épargne · comptée dans le Foyer") + (Number(tx.amount) < 0 ? " · " + t("retrait") : "")} ⇄
                             </button>
@@ -5200,12 +5231,12 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
                           {cat && Number(tx.amount) < 0 && expenseCategories.some((c) => c.id === cat.id) && (
                             <button type="button" className="tx-badge sav" disabled={selectMode}
                               title={t("Cliquer pour basculer entre « déduit de la dépense » et « compté en revenu »")}
-                              onClick={() => toggleRefundLine(viewId, tx, cat)}>
+                              onClick={() => toggleRefundLine(txListId, tx, cat)}>
                               {t(lineNetsRefund(tx, cat) ? "↩ Déduit de la dépense" : "Compté en revenu")} ⇄
                             </button>
                           )}
                           {toCheck(tx) && !selectMode && (
-                            <button type="button" className="tx-badge warn" title={t("La catégorie sera retenue pour ce marchand")} onClick={() => updateTransactionCategory(viewId, tx.id, tx.categoryId)}>{t("Devinée · confirmer ✓")}</button>
+                            <button type="button" className="tx-badge warn" title={t("La catégorie sera retenue pour ce marchand")} onClick={() => updateTransactionCategory(txListId, tx.id, tx.categoryId)}>{t("Devinée · confirmer ✓")}</button>
                           )}
                           {toCheck(tx) && selectMode && <span className="tx-badge warn">{t("Devinée")}</span>}
                         </div>
@@ -5215,7 +5246,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
                           <span className={"tx-chip" + (!cat ? " none" : "")} style={cat ? chipColors(cat.id) : undefined}>{cat ? cat.name : t("Sans catégorie")}</span>
                         ) : (
                           <select className={"tx-catsel" + (!cat ? " empty" : "")} aria-label={t("Catégorie de « {tx} »", { tx: prettyTxLabel(tx.label) })} value={cat ? tx.categoryId : ""}
-                            onChange={(e) => updateTransactionCategory(viewId, tx.id, e.target.value)}>
+                            onChange={(e) => updateTransactionCategory(txListId, tx.id, e.target.value)}>
                             <option value="">{t("Choisir…")}</option>
                             {categories.map((c) => (<option key={c.id} value={c.id}>{c.name}</option>))}
                             <option value="__new__">{t("+ Nouvelle catégorie…")}</option>
@@ -5235,19 +5266,19 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
                       <div className="tx-edit">
                         <label className="tx-field tx-f-date">
                           <span>{t("Date")}</span>
-                          <input type="text" value={tx.date} placeholder="2026-09-30" onChange={(e) => updateTransactionField(viewId, tx.id, "date", e.target.value)} />
+                          <input type="text" value={tx.date} placeholder="2026-09-30" onChange={(e) => updateTransactionField(txListId, tx.id, "date", e.target.value)} />
                         </label>
                         <label className="tx-field tx-f-label">
                           <span>{t("Libellé")}</span>
-                          <input type="text" value={tx.label} placeholder={t("libellé")} onChange={(e) => updateTransactionField(viewId, tx.id, "label", e.target.value)} />
+                          <input type="text" value={tx.label} placeholder={t("libellé")} onChange={(e) => updateTransactionField(txListId, tx.id, "label", e.target.value)} />
                         </label>
                         <label className="tx-field tx-f-amount">
                           <span>{t("Montant")}</span>
-                          <input type="number" value={tx.amount} title={t("Positif = dépense, négatif = argent reçu")} onChange={(e) => updateTransactionField(viewId, tx.id, "amount", parseFloat(e.target.value) || 0)} />
+                          <input type="number" value={tx.amount} title={t("Positif = dépense, négatif = argent reçu")} onChange={(e) => updateTransactionField(txListId, tx.id, "amount", parseFloat(e.target.value) || 0)} />
                         </label>
                         <label className="tx-field tx-f-cat">
                           <span>{t("Catégorie")}</span>
-                          <select value={tx.categoryId} onChange={(e) => updateTransactionCategory(viewId, tx.id, e.target.value)}>
+                          <select value={tx.categoryId} onChange={(e) => updateTransactionCategory(txListId, tx.id, e.target.value)}>
                             <option value="">{t("— Non catégorisé —")}</option>
                             {categories.map((c) => (<option key={c.id} value={c.id}>{c.name}</option>))}
                             <option value="__new__">{t("+ Nouvelle catégorie…")}</option>
@@ -5255,15 +5286,15 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
                         </label>
                         <div className="tx-edit-actions">
                           {toCheck(tx) && (
-                            <button type="button" className="tx-btn confirm" title={t("La catégorie sera retenue pour ce marchand")} onClick={() => updateTransactionCategory(viewId, tx.id, tx.categoryId)}>
+                            <button type="button" className="tx-btn confirm" title={t("La catégorie sera retenue pour ce marchand")} onClick={() => updateTransactionCategory(txListId, tx.id, tx.categoryId)}>
                               {t("✓ Confirmer « {cat} »", { cat: cat.name })}
                             </button>
                           )}
-                          <button type="button" className={"tx-btn" + (tx.recurring ? " on" : "")} onClick={() => toggleRecurring(viewId, tx.id)}
+                          <button type="button" className={"tx-btn" + (tx.recurring ? " on" : "")} onClick={() => toggleRecurring(txListId, tx.id)}
                             title={t("Simple repère pour retrouver les dépenses qui reviennent chaque mois (filtre « Récurrentes »)")}>
                             🔁 {t(tx.recurring ? "Récurrente" : "Marquer récurrente")}
                           </button>
-                          <button type="button" className="tx-btn danger" onClick={() => { removeTransaction(viewId, tx.id); setOpenTx(null); }}>{t("✕ Supprimer")}</button>
+                          <button type="button" className="tx-btn danger" onClick={() => { removeTransaction(txListId, tx.id); setOpenTx(null); }}>{t("✕ Supprimer")}</button>
                           <button type="button" className="tx-btn" onClick={() => setOpenTx(null)}>{t("Fermer")}</button>
                         </div>
                         <div className="tx-edit-hint">
@@ -5275,7 +5306,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
                     {suggestsRecurringFee(tx) && (
                       <div className="tx-note">
                         {t("Prélèvement — pas encore dans vos charges récurrentes.")}{" "}
-                        <button className="btn-link" style={{ marginTop: 0, fontSize: 12 }} onClick={() => createFeeFromTransaction(viewId, tx)}>
+                        <button className="btn-link" style={{ marginTop: 0, fontSize: 12 }} onClick={() => createFeeFromTransaction(txListId, tx)}>
                           {t("+ Ajouter comme charge récurrente")}
                         </button>
                       </div>
@@ -5308,7 +5339,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
                     {counts.check > 0 && chip("__check__", t("À vérifier"), counts.check)}
                     {counts.check > 0 && (
                       <button type="button" className="tx-filter confirm-all" title={t("Confirme toutes les catégories devinées (« ? ») de ce mois")}
-                        onClick={() => bulkCategorize(viewId, everything.filter(toCheck).map((x) => x.id))}>
+                        onClick={() => bulkCategorize(txListId, everything.filter(toCheck).map((x) => x.id))}>
                         {t("✓ Tout confirmer ({n})", { n: counts.check })}
                       </button>
                     )}
@@ -5343,9 +5374,9 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
                           <input type="checkbox" checked={allPicked} onChange={() => setSelectedTx(allPicked ? {} : Object.fromEntries(all.map((x) => [x.id, true])))} />
                           {t("{n} sélectionnée(s)", { n: ids.length })}
                         </label>
-                        <button type="button" className="tx-btn confirm" disabled={!ids.length} onClick={() => { bulkCategorize(viewId, ids); setSelectedTx({}); }}>{t("✓ Confirmer")}</button>
+                        <button type="button" className="tx-btn confirm" disabled={!ids.length} onClick={() => { bulkCategorize(txListId, ids); setSelectedTx({}); }}>{t("✓ Confirmer")}</button>
                         <select className="tx-select" aria-label={t("Mettre dans la catégorie")} value="" disabled={!ids.length}
-                          onChange={(e) => { if (e.target.value) { bulkCategorize(viewId, ids, e.target.value); setSelectedTx({}); } }}>
+                          onChange={(e) => { if (e.target.value) { bulkCategorize(txListId, ids, e.target.value); setSelectedTx({}); } }}>
                           <option value="">{t("Mettre dans la catégorie…")}</option>
                           {categories.map((c) => (<option key={c.id} value={c.id}>{c.name}</option>))}
                           <option value="__new__">{t("+ Nouvelle catégorie…")}</option>
@@ -5353,8 +5384,10 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
                       </div>
                     );
                   })()}
-                  {filtering && all.length > 0 && (
-                    <div className="tx-result">{t("{n} transaction(s) sur {total} · total {amt}", { n: all.length, total: everything.length, amt: fmt(filteredTotal) })}</div>
+                  {(filtering || txYear) && all.length > 0 && (
+                    <div className="tx-result">{txYear
+                      ? t("{n} transaction(s) sur {total} · dépenses {out} · rentrées {in}", { n: all.length, total: everything.length, out: fmt(Math.round(all.reduce((x, tx) => x + Math.max(0, Number(tx.amount) || 0), 0))), in: fmt(Math.round(-all.reduce((x, tx) => x + Math.min(0, Number(tx.amount) || 0), 0))) })
+                      : t("{n} transaction(s) sur {total} · total {amt}", { n: all.length, total: everything.length, amt: fmt(filteredTotal) })}</div>
                   )}
                   {everything.length === 0 ? (
                     <div className="import-hint" style={{ padding: "16px 0" }}>{t("Aucune dépense enregistrée ce mois-ci pour l'instant.")}</div>
