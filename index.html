@@ -396,6 +396,8 @@
     .section-nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; border-radius: 0; background: var(--paper); border-top: 1px solid var(--rule); padding: 6px 8px calc(8px + env(safe-area-inset-bottom, 0px)); justify-content: space-around; }
     .section-nav button { flex-direction: column; gap: 2px; font-size: 11px; padding: 6px 10px; min-height: 48px; border-radius: 12px; }
     .section-nav svg { display: block; }
+    .section-nav button { padding: 6px 1px; min-width: 0; flex: 1 1 0; font-size: 10px; letter-spacing: -0.2px; }
+    .tx-bulk select { flex: 1 1 40%; min-width: 0; }
     .hero { grid-template-columns: 1fr 1fr; padding: 22px; gap: 18px; }
     .hero > :first-child { grid-column: 1 / -1; }
     .hero-big { font-size: 60px; }
@@ -725,6 +727,21 @@ const EN = {
   "Chargement…": "Loading…",
   "Chargement du budget…": "Loading the budget…",
   "Réessayer": "Try again",
+  "Catégories et budget mensuel": "Categories and monthly budget",
+  "Le budget d'une catégorie vaut pour tous les mois. La colonne « Réel » montre le mois choisi en haut.": "A category's budget applies to every month. The \"Actual\" column shows the month picked above.",
+  "Les transactions venant d'une banque ne peuvent pas être supprimées.": "Transactions from a bank can't be deleted.",
+  "Supprimer {n} transaction(s) ?": "Delete {n} transaction(s)?",
+  "{n} venant d'une banque seront gardées.": "{n} from a bank will be kept.",
+  "Remboursements": "Refunds",
+  "Remboursements…": "Refunds…",
+  "⇄ Déduits de la dépense": "⇄ Taken off the spending",
+  "⇄ Comptés en revenu": "⇄ Counted as income",
+  "Épargne ou virement interne": "Savings or internal transfer",
+  "Épargne / virement…": "Savings / transfer…",
+  "→ Épargne commune": "→ Shared savings",
+  "→ Épargne · comptée dans le Foyer": "→ Savings · counted in the Household",
+  "→ Virement interne": "→ Internal transfer",
+  "Déplacer vers le mois": "Move to month",
   "Chaque virement interne a sa contrepartie sur un autre compte connecté le même jour.": "Every internal transfer has its other side on another connected account the same day.",
   "✓ Soldés ({n})": "✓ Balanced ({n})",
   "Ces virements n'ont pas de contrepartie le même jour sur un compte connecté : ils sont peut-être mal classés (dépense, revenu ou épargne). Cliquer pour les voir.": "These transfers have no other side on a connected account the same day: they may be in the wrong category (spending, income or savings). Click to see them.",
@@ -1916,7 +1933,7 @@ function monthSortKey(m) { return (m.date && m.date.slice(0, 7)) || monthLabelTo
 // The month tab for today (local time). If it doesn't exist yet, the latest month before today.
 // "#depenses/<monthId>" -> { view: "depenses", key: monthId }; anything else -> home.
 function readPlaceFromUrl() {
-  const m = window.location.hash.match(/^#(accueil|depenses|epargne|vacances|banques)(?:\/(.+))?$/);
+  const m = window.location.hash.match(/^#(accueil|depenses|transactions|budget|epargne|vacances|banques)(?:\/(.+))?$/);
   if (!m) return { view: "home", key: null };
   return { view: m[1] === "accueil" ? "home" : m[1], key: m[2] ? decodeURIComponent(m[2]) : null };
 }
@@ -2612,7 +2629,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
       if (space.kind === "household") doc.categories = doc.categories.map((c) => ["salaire", "salary"].includes(normText(c.name)) ? { ...c, name: LANG === "en" ? "Household income" : "Revenus du foyer" } : c);
       setCategories(doc.categories); setMonths(sortMonthsChronologically(doc.months)); setIncome(doc.income);
       setSavings(doc.savings); setRecurringFees(doc.recurringFees || []); setCategoryRules(doc.categoryRules || {}); setSavingsAccounts(doc.savingsAccounts || {}); setTrips((doc.trips || []).map((tr) => ({ ...tr, transactions: (tr.transactions || []).filter((x) => !x.importSig && !x.bankRef) })));
-      const fromUrl = initialPlace.view === "depenses" && doc.months.find((m) => m.id === initialPlace.key);
+      const fromUrl = ["depenses", "transactions", "budget"].includes(initialPlace.view) && doc.months.find((m) => m.id === initialPlace.key);
       setSelectedMonth(fromUrl ? fromUrl.id : currentMonthId(doc.months));
       setLoaded(true);
     })();
@@ -2621,7 +2638,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
   // Accueil and Dépenses always open on the current month.
   useEffect(() => {
     if (!loaded) return;
-    const place = view === "depenses" && selectedMonth ? "#depenses/" + encodeURIComponent(selectedMonth)
+    const place = ["depenses", "transactions", "budget"].includes(view) && selectedMonth ? "#" + view + "/" + encodeURIComponent(selectedMonth)
       : view === "epargne" ? "#epargne" + (selectedAccount ? "/" + encodeURIComponent(selectedAccount) : "")
       : view === "vacances" ? "#vacances" + (selectedTrip ? "/" + encodeURIComponent(selectedTrip) : "")
       : view === "banques" ? "#banques"
@@ -2629,6 +2646,8 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
     if (window.location.hash !== place) window.history.replaceState(null, "", window.location.pathname + window.location.search + place);
   }, [loaded, view, selectedMonth, selectedAccount, selectedTrip]);
   const goTo = (v) => { setView(v); const id = currentMonthId(months); if (id) setSelectedMonth(id); };
+  // The Transactions page opens with the boxes to tick several lines; elsewhere, selection is off.
+  useEffect(() => { setSelectMode(view === "transactions"); setSelectedTx({}); setOpenTx(null); if (view === "transactions") setTxShowAll(true); }, [view]);
 
   // Auto-detect/create a tab for the real current calendar month. Runs once
   // per app load, after the initial data has loaded.
@@ -3776,10 +3795,10 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
       setCategories((cs) => [...cs, { id: newId, name, budget: 0 }]);
       catId = newId;
     }
-    if (isCycleId(m)) {
+    if (isCycleId(m) || isYearId(m)) {
       const byMonth = {};
       ids.forEach((id) => { const k = txMonth(m, id); (byMonth[k] = byMonth[k] || []).push(id); });
-      Object.entries(byMonth).forEach(([k, list]) => { if (!isCycleId(k)) bulkCategorize(k, list, catId); });
+      Object.entries(byMonth).forEach(([k, list]) => { if (!isCycleId(k) && !isYearId(k)) bulkCategorize(k, list, catId); });
       return;
     }
     const pick = new Set(ids);
@@ -3810,6 +3829,44 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
       }
     }
     setTransactions((t) => ({ ...t, [m]: (t[m] || []).map((tx) => (tx.id === txId ? candidate : tx)) }));
+  };
+  // Change (fn returns the new line) or delete (fn returns null) several lines, wherever they are stored.
+  const bulkEdit = (m, ids, fn) => {
+    const pick = new Set(ids), keys = new Set(ids.map((id) => txMonth(m, id)));
+    setTransactions((all) => {
+      const next = { ...all };
+      keys.forEach((k) => { next[k] = (all[k] || []).map((x) => (pick.has(x.id) ? fn(x) : x)).filter(Boolean); });
+      return next;
+    });
+  };
+  const bulkRefund = (m, ids, mode) => bulkEdit(m, ids, (x) => {
+    if (!(Number(x.amount) < 0)) return x;
+    const cat = categories.find((c) => c.id === x.categoryId);
+    const { refundMode, ...rest } = x;
+    return mode === (netsRefunds(cat) ? "net" : "income") ? rest : { ...rest, refundMode: mode };
+  });
+  const bulkSavings = (m, ids, toSaved) => {
+    if (!transferCat || (toSaved && space.kind === "household" && !epargneCat)) return;
+    const cat = toSaved && space.kind === "household" ? epargneCat.id : transferCat.id;
+    bulkEdit(m, ids, (x) => ({ ...x, categoryId: cat, categorySource: "manual", saveAcct: toSaved ? "ldd" : "int" }));
+  };
+  // Only lines typed by hand: a bank line would come back with the next import.
+  const bulkDelete = (m, ids) => {
+    const own = new Set(monthTransactions(m).filter((x) => ids.includes(x.id) && !x.bankRef).map((x) => x.id));
+    const skipped = ids.length - own.size;
+    if (!own.size) { window.alert(t("Les transactions venant d'une banque ne peuvent pas être supprimées.")); return; }
+    const msg = t("Supprimer {n} transaction(s) ?", { n: own.size }) + (skipped ? "\n" + t("{n} venant d'une banque seront gardées.", { n: skipped }) : "");
+    if (!window.confirm(msg)) return;
+    bulkEdit(m, [...own], () => null);
+  };
+  const bulkMove = (m, ids, target) => {
+    const pick = new Set(ids), keys = new Set(ids.map((id) => txMonth(m, id)));
+    setTransactions((all) => {
+      const next = { ...all }, moved = [];
+      keys.forEach((k) => { if (k === target) return; next[k] = (all[k] || []).filter((x) => { if (pick.has(x.id)) { moved.push(x); return false; } return true; }); });
+      next[target] = [...(all[target] || []), ...moved];
+      return next;
+    });
   };
   const removeTransaction = (m, txId) => {
     m = txMonth(m, txId);
@@ -4137,6 +4194,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
   const curSavings = monthSavings(viewId);
   const curRestant = monthRestant(viewId);
   const curTransferCheck = transferCheck(viewId);
+  const budgetPage = view === "budget";
   const curMonthLabel = inCycle ? cycleLabel(curCycle) : displayMonth(months.find((m) => m.id === viewId)?.label);
 
   // Recurring fees: for each one, check whether a real transaction already
@@ -4231,6 +4289,8 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
           <nav className="section-nav" aria-label="Sections">
             <button className={view === "home" ? "active" : ""} onClick={() => goTo("home")}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 11 12 4l9 7"></path><path d="M5 10v10h14V10"></path></svg>{t("Accueil")}</button>
             <button className={view === "depenses" ? "active" : ""} onClick={() => goTo("depenses")}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="15" rx="2"></rect><path d="M3 10h18"></path><path d="M8 3v4M16 3v4"></path></svg>{t("Dépenses")}</button>
+            <button className={view === "transactions" ? "active" : ""} onClick={() => goTo("transactions")}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"></path><path d="M3 6h.01M3 12h.01M3 18h.01"></path></svg>{t("Transactions")}</button>
+            <button className={view === "budget" ? "active" : ""} onClick={() => goTo("budget")}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3"></path><path d="M1 14h6M9 8h6M17 16h6"></path></svg>{t("Budget")}</button>
             <button className={view === "vacances" ? "active" : ""} onClick={() => setView("vacances")}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"></rect><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"></path><path d="M3 13h18"></path></svg>{t("Vacances")}</button>
             <button className={view === "epargne" ? "active" : ""} onClick={() => setView("epargne")}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"></path></svg>{t("Épargne")}</button>
             <button className={view === "banques" ? "active" : ""} onClick={() => setView("banques")}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 10 12 4l9 6"></path><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8"></path><path d="M3 20h18"></path></svg>{t("Banques")}</button>
@@ -4828,7 +4888,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
         })()}
       </React.Fragment>)}
 
-      {view === "depenses" && (<React.Fragment>
+      {["depenses", "transactions", "budget"].includes(view) && (<React.Fragment>
       {noCycleNote}
       <div className="month-bar">
         {periodToggle}
@@ -4847,6 +4907,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
         </button>
       </div>
 
+      {view === "depenses" && (<React.Fragment>
       <section className="hero" aria-label={t("Résumé de {m}", { m: curMonthLabel })}>
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           <span className="hero-kicker">{t(inCycle ? "Reste à la prochaine paie" : "Reste à la fin du mois")}</span>
@@ -4898,7 +4959,15 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
         )}
       </section>
 
-      <div className={"panel" + (showCategories || editBudgets ? "" : " collapsed")}>
+      </React.Fragment>)}
+      {(view === "depenses" || view === "budget") && (
+      <div className={"panel" + (showCategories || editBudgets || budgetPage ? "" : " collapsed")}>
+        {budgetPage ? (
+        <div className="panel-title">
+          <span>{t("Catégories et budget mensuel")}</span>
+          <div className="import-hint" style={{ padding: "4px 0 0", fontWeight: 400 }}>{t("Le budget d'une catégorie vaut pour tous les mois. La colonne « Réel » montre le mois choisi en haut.")}</div>
+        </div>
+        ) : (
         <div className="panel-title" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap", cursor: "pointer" }} onClick={() => setShowCategories((v) => !v)}>
           <span>{t("Par catégorie")}</span>
           <span style={{ display: "flex", alignItems: "center", gap: 12 }}>
@@ -4906,7 +4975,8 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
             <span style={{ fontSize: 12, color: "var(--gold)" }}>{t(showCategories || editBudgets ? "Masquer ▲" : "Voir ▼")}</span>
           </span>
         </div>
-        {editBudgets ? (<div style={{ padding: "8px 12px 4px" }}><React.Fragment>
+        )}
+        {editBudgets || budgetPage ? (<div style={{ padding: "8px 12px 4px" }}><React.Fragment>
       <div className="table-wrap">
         <table>
           <thead><tr><th style={{ width: 24 }}></th><th>{t("Catégorie")}</th><th className="num">{t("Budget mensuel")}</th><th className="num">{t("Réel ({m})", { m: curMonthLabel })}</th><th className="num">{t("Écart")}</th><th></th></tr></thead>
@@ -5018,6 +5088,8 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
           </div>
         )}
       </div>
+      )}
+      {view === "depenses" && (<React.Fragment>
 
       {(() => {
         const countIn = (catId) => monthTransactions(viewId).filter((t) => t.categoryId === catId).length;
@@ -5158,12 +5230,14 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
         )}
       </div>
 
+      </React.Fragment>)}
+      {view !== "budget" && (
       <div className="panel tx-panel" id="tx-panel">
-        <div className="panel-title tx-head" onClick={() => setShowTransactions((v) => !v)}>
+        <div className="panel-title tx-head" onClick={() => { if (view !== "transactions") setShowTransactions((v) => !v); }}>
           <span>{t("Transactions")}</span>
-          <span className="tx-head-side">{txYear && viewYear ? t("{n} en {y}", { n: monthTransactions(txListId).length, y: viewYear }) : t(inCycle ? "{n} sur cette paie" : "{n} ce mois", { n: monthTransactions(txListId).length })} · <span className="tx-toggle">{t(showTransactions ? "Masquer ▲" : "Voir ▼")}</span></span>
+          <span className="tx-head-side">{txYear && viewYear ? t("{n} en {y}", { n: monthTransactions(txListId).length, y: viewYear }) : t(inCycle ? "{n} sur cette paie" : "{n} ce mois", { n: monthTransactions(txListId).length })}{view !== "transactions" && (<React.Fragment> · <span className="tx-toggle">{t(showTransactions ? "Masquer ▲" : "Voir ▼")}</span></React.Fragment>)}</span>
         </div>
-        {showTransactions && (
+        {(showTransactions || view === "transactions") && (
           <div className="tx-body">
             {viewYear && (
               <div className="period-toggle tx-scope" role="group" aria-label={t("Transactions affichées")}>
@@ -5424,6 +5498,26 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
                           {categories.map((c) => (<option key={c.id} value={c.id}>{c.name}</option>))}
                           <option value="__new__">{t("+ Nouvelle catégorie…")}</option>
                         </select>
+                        <select className="tx-select" aria-label={t("Remboursements")} value="" disabled={!ids.length}
+                          onChange={(e) => { if (e.target.value) { bulkRefund(txListId, ids, e.target.value); setSelectedTx({}); } }}>
+                          <option value="">{t("Remboursements…")}</option>
+                          <option value="net">{t("⇄ Déduits de la dépense")}</option>
+                          <option value="income">{t("⇄ Comptés en revenu")}</option>
+                        </select>
+                        {transferCat && (space.kind !== "household" || epargneCat) && (
+                          <select className="tx-select" aria-label={t("Épargne ou virement interne")} value="" disabled={!ids.length}
+                            onChange={(e) => { if (e.target.value) { bulkSavings(txListId, ids, e.target.value === "ldd"); setSelectedTx({}); } }}>
+                            <option value="">{t("Épargne / virement…")}</option>
+                            <option value="ldd">{t(space.kind === "household" ? "→ Épargne commune" : "→ Épargne · comptée dans le Foyer")}</option>
+                            <option value="int">{t("→ Virement interne")}</option>
+                          </select>
+                        )}
+                        <select className="tx-select" aria-label={t("Déplacer vers le mois")} value="" disabled={!ids.length}
+                          onChange={(e) => { if (e.target.value) { bulkMove(txListId, ids, e.target.value); setSelectedTx({}); } }}>
+                          <option value="">{t("Déplacer vers…")}</option>
+                          {sortedMonths.map((mo) => (<option key={mo.id} value={mo.id}>{displayMonth(mo.label)}</option>))}
+                        </select>
+                        <button type="button" className="tx-btn danger" disabled={!ids.length} onClick={() => { bulkDelete(txListId, ids); setSelectedTx({}); }}>{t("✕ Supprimer")}</button>
                       </div>
                     );
                   })()}
@@ -5457,7 +5551,9 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
           </div>
         )}
       </div>
+      )}
 
+      {view === "depenses" && (<React.Fragment>
       {monthImportFiles.length > 0 && (
       <div className="panel">
         <div className="panel-title" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", cursor: "pointer" }} onClick={() => setShowImportFiles((v) => !v)}>
@@ -5526,6 +5622,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
           )}
         </div>
       </div>
+      </React.Fragment>)}
       </React.Fragment>)}
     </div>
   );
