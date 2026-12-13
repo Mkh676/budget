@@ -528,6 +528,7 @@
     .section-nav button:hover { background: var(--hover); }
     .section-nav button.active { background: var(--paper); box-shadow: 0 0 0 1px var(--rule); }
     .section-nav svg { display: block; width: 18px; height: 18px; color: var(--ink-soft); }
+    .section-nav button.nav-sub { display: flex; padding: 5px 10px 5px 38px; font-size: 13px; color: var(--ink-soft); }
     .section-nav button.active svg { color: var(--ink); }
     .appbar-actions { order: 3; margin: auto 0 0; padding: 14px 8px 0; border-top: 1px solid var(--rule); display: flex; flex-wrap: wrap; gap: 10px 8px; align-items: center; }
     .appbar-actions > * { white-space: nowrap; }
@@ -614,7 +615,26 @@
 .transfer-check.warn { color: var(--red); background: none; border: 0; padding: 0; text-align: left; cursor: pointer; font: inherit; font-size: 15px; font-weight: 700; display: flex; flex-direction: column; }
 .transfer-check.warn:hover { text-decoration: underline; }
 .transfer-check-sub { font-size: 12px; font-weight: 600; color: var(--ink-soft); }
-.cat-group-row td { background: var(--sand); font-weight: 700; padding-top: 10px; padding-bottom: 10px; }
+@media (max-width: 999px) { .section-nav button.nav-sub { display: none; } }
+  .tx-bulk.recap-bulk:not(.on) { position: static; box-shadow: none; margin: 10px 16px; }
+  .recap-sums { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; padding: 4px 16px 14px; }
+  .recap-sum { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; border-bottom: 1px solid var(--rule); font-size: 14px; }
+  .recap-bulk { margin: 10px 16px; }
+  .recap-list { padding: 0 16px 12px; }
+  .recap-row { display: grid; grid-template-columns: auto 1fr auto; gap: 6px 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--rule); }
+  .recap-row.picked { background: var(--hover); }
+  .recap-row input[type=checkbox] { width: 18px; height: 18px; }
+  .recap-label { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .recap-meta { font-size: 12px; color: var(--ink-soft); }
+  .recap-amt { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .recap-amt.in { color: var(--green); }
+  .recap-picks { grid-column: 2 / -1; display: flex; gap: 8px; flex-wrap: wrap; }
+  .recap-picks .tx-select { flex: 1 1 160px; min-width: 0; }
+  .tx-select.guessed { border-style: dashed; color: var(--ink-soft); }
+  .sub-list { display: flex; flex-direction: column; gap: 8px; padding: 4px 16px 8px; }
+  .sub-name { max-width: 420px; }
+  @media (max-width: 640px) { .recap-sums { grid-template-columns: 1fr; } }
+  .cat-group-row td { background: var(--sand); font-weight: 700; padding-top: 10px; padding-bottom: 10px; }
   .cat-group-row input.cat-group-name { font-weight: 700; background: transparent; border-color: transparent; }
   .cat-group-row input.cat-group-name:hover, .cat-group-row input.cat-group-name:focus { border-color: var(--rule); background: var(--paper); }
   .cat-group-select { display: block; margin-top: 4px; font-size: 11px; padding: 3px 6px; width: auto; max-width: 100%; border: 1px solid var(--rule); border-radius: 8px; background: var(--paper); color: var(--ink-soft); }
@@ -731,6 +751,36 @@ const EN = {
   "Chargement…": "Loading…",
   "Chargement du budget…": "Loading the budget…",
   "Réessayer": "Try again",
+  "Hébergement": "Accommodation",
+  "Transport (avion, train)": "Transport (plane, train)",
+  "Location voiture": "Car rental",
+  "Alimentation / restaurants": "Food / restaurants",
+  "Activités": "Activities",
+  "Nom de la sous-catégorie ?": "Sub-category name?",
+  "Nom de la sous-catégorie": "Sub-category name",
+  "Récap": "Summary",
+  "Autre": "Other",
+  "Sélectionner": "Select",
+  "⚙ Sous-catégories": "⚙ Sub-categories",
+  "Sous-catégories": "Sub-categories",
+  "Sous-catégories des voyages": "Trip sub-categories",
+  "Les mêmes pour tous les voyages. Changer un nom le change partout.": "The same for every trip. Renaming one changes it everywhere.",
+  "+ Ajouter une sous-catégorie": "+ Add a sub-category",
+  "Aucune catégorie « Vacances » ou « Voyages » dans ce budget.": "No \"Holidays\" or \"Travel\" category in this budget.",
+  "Non affecté": "Not assigned",
+  "+ Nouveau voyage…": "+ New trip…",
+  "Sous-catégorie…": "Sub-category…",
+  "Sous-catégorie": "Sub-category",
+  "+ Nouvelle…": "+ New…",
+  "Sans sous-catégorie": "No sub-category",
+  "Toutes les transactions « {cat} »": "All \"{cat}\" transactions",
+  "Par voyage": "By trip",
+  "Par sous-catégorie": "By sub-category",
+  "Non affectées": "Not assigned",
+  "Affecter au voyage": "Assign to trip",
+  "Voyage": "Trip",
+  "voyage deviné d'après la date": "trip guessed from the date",
+  "« {cat} » par sous-catégorie": "\"{cat}\" by sub-category",
   "Charges récurrentes": "Recurring costs",
   "Charges variables": "Variable costs",
   "Nom du groupe ?": "Group name?",
@@ -2016,6 +2066,8 @@ function emptyBudgetDoc(lang, personal) {
 // Refunds. Money coming back under a spending category is income by default, except in
 // categories where a refund cancels part of the cost (health, insurance): there it reduces
 // the category's spending. Each category can be switched (netRefunds), and each line too (refundMode).
+// Vacation sub-categories offered at first; their names can be changed (Vacances › Sous-catégories).
+const DEFAULT_TRIP_SUBS = [["sub_heb", "Hébergement"], ["sub_tra", "Transport (avion, train)"], ["sub_car", "Location voiture"], ["sub_food", "Alimentation / restaurants"], ["sub_act", "Activités"], ["sub_other", "Autre"]];
 const REFUND_NET_DEFAULT = /sant|assur|mutuel|medec|pharma/;
 function netsRefunds(cat) { return !!cat && (cat.netRefunds !== undefined ? !!cat.netRefunds : REFUND_NET_DEFAULT.test(normText(cat.name || ""))); }
 function lineNetsRefund(tx, cat) { return tx.refundMode ? tx.refundMode === "net" : netsRefunds(cat); }
@@ -2499,6 +2551,9 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
   // Vacations: a period starting and ending on any day, kept apart from the months, with its own lines.
   // [{ id, name, start: "YYYY-MM-DD", end: "YYYY-MM-DD", budget, budgets: { [categoryId]: amount }, transactions: [...] }]
   const [trips, setTrips] = useState([]);
+  const [tripSubs, setTripSubs] = useState([]); // vacation sub-categories, shared by every trip: [{ id, name }]
+  const [recapFilter, setRecapFilter] = useState("");
+  const [recapSel, setRecapSel] = useState({});
   const [selectedMonth, setSelectedMonth] = useState(null);
   // "month" or "cycle" (salary to salary); remembered on this device.
   const [periodMode, setPeriodModeState] = useState(() => { try { return localStorage.getItem("budget:period") === "cycle" ? "cycle" : "month"; } catch { return "month"; } });
@@ -2640,6 +2695,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
       if (space.kind === "household") doc.categories = doc.categories.map((c) => ["salaire", "salary"].includes(normText(c.name)) ? { ...c, name: LANG === "en" ? "Household income" : "Revenus du foyer" } : c);
       setCategories(doc.categories); setMonths(sortMonthsChronologically(doc.months)); setIncome(doc.income);
       setSavings(doc.savings); setRecurringFees(doc.recurringFees || []); setCategoryRules(doc.categoryRules || {}); setSavingsAccounts(doc.savingsAccounts || {}); setTrips((doc.trips || []).map((tr) => ({ ...tr, transactions: (tr.transactions || []).filter((x) => !x.importSig && !x.bankRef) })));
+      setTripSubs(Array.isArray(doc.tripSubs) ? doc.tripSubs : DEFAULT_TRIP_SUBS.map(([id, name]) => ({ id, name: t(name) })));
       const fromUrl = ["depenses", "transactions", "budget"].includes(initialPlace.view) && doc.months.find((m) => m.id === initialPlace.key);
       setSelectedMonth(fromUrl ? fromUrl.id : currentMonthId(doc.months));
       setLoaded(true);
@@ -2706,7 +2762,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
     setSaveState("saving");
     if (saveTimer.current) clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(async () => {
-      const data = { ...docExtras.current, categories: rawCategories, months, income, savings, actuals, transactions, recurringFees, categoryRules, savingsAccounts, trips, migratedActuals: true };
+      const data = { ...docExtras.current, categories: rawCategories, months, income, savings, actuals, transactions, recurringFees, categoryRules, savingsAccounts, trips, tripSubs, migratedActuals: true };
       const prev = lastSaved.current;
       const txCount = Object.values(transactions).reduce((n, l) => n + (l || []).length, 0);
       if (!allowShrink.current && prev.txCount >= 20 && txCount < prev.txCount / 2) { setSaveState("blocked"); return; }
@@ -2724,7 +2780,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
       if (bankToConsume.current.length) { const ids = bankToConsume.current; bankToConsume.current = []; markBankConsumed(ids); }
     }, 500);
     return () => clearTimeout(saveTimer.current);
-  }, [rawCategories, months, income, savings, actuals, transactions, recurringFees, categoryRules, savingsAccounts, trips, loaded, saveNonce]);
+  }, [rawCategories, months, income, savings, actuals, transactions, recurringFees, categoryRules, savingsAccounts, trips, tripSubs, loaded, saveNonce]);
 
   // ---------- Undo ----------
   // Every change to the budget data pushes the previous state onto a stack.
@@ -2739,7 +2795,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
   const [undoCount, setUndoCount] = useState(0);
   useEffect(() => {
     if (!loaded) return;
-    const snap = { categories: rawCategories, months, income, savings, actuals, transactions, recurringFees, categoryRules, savingsAccounts, trips };
+    const snap = { categories: rawCategories, months, income, savings, actuals, transactions, recurringFees, categoryRules, savingsAccounts, trips, tripSubs };
     const now = Date.now();
     if (!lastSnapshot.current) undoReadyAt.current = now + 1500;
     if (restoringUndo.current) {
@@ -2754,7 +2810,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
     }
     if (lastSnapshot.current) lastChangeAt.current = now;
     lastSnapshot.current = snap;
-  }, [rawCategories, months, income, savings, actuals, transactions, recurringFees, categoryRules, savingsAccounts, trips, loaded]);
+  }, [rawCategories, months, income, savings, actuals, transactions, recurringFees, categoryRules, savingsAccounts, trips, tripSubs, loaded]);
 
   const undo = () => {
     const prev = undoStack.current[undoStack.current.length - 1];
@@ -2764,7 +2820,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
     restoringUndo.current = true;
     allowShrink.current = true; // undoing is an explicit choice (e.g. undoing an import)
     setCategories(prev.categories); setMonths(prev.months); setIncome(prev.income); setSavings(prev.savings);
-    setActuals(prev.actuals); setTransactions(prev.transactions); setRecurringFees(prev.recurringFees); setCategoryRules(prev.categoryRules); setSavingsAccounts(prev.savingsAccounts || {}); setTrips(prev.trips || []);
+    setActuals(prev.actuals); setTransactions(prev.transactions); setRecurringFees(prev.recurringFees); setCategoryRules(prev.categoryRules); setSavingsAccounts(prev.savingsAccounts || {}); setTrips(prev.trips || []); if (prev.tripSubs) setTripSubs(prev.tripSubs);
     if (!prev.months.some((m) => m.id === selectedMonth)) setSelectedMonth(prev.months[0]?.id || null);
   };
   // Ctrl+Z / Cmd+Z undoes the last change (controlled inputs have no reliable native undo).
@@ -3927,10 +3983,35 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
     return out;
   };
   const catByName = (name) => categories.find((c) => normText(c.name) === normText(name));
+  // The "Vacances - voyages" category of this budget, and its lines (this budget only).
+  const vacCat = categories.find((c) => /\b(vacances?|voyages?)\b/.test(normText(c.name)));
+  const vacLines = vacCat ? Object.entries(transactions).flatMap(([m, list]) => (list || []).filter((tx) => tx.categoryId === vacCat.id).map((tx) => ({ tx, m }))) : [];
+  // A line goes to the trip it was given; otherwise, guessed: the trip it is dated in.
+  const tripOfLine = (tx) => (tx.tripId !== undefined ? tx.tripId : trips.find((tr) => inTripDates(tr, tx.date))?.id || "");
+  const setVacFields = (refs, patch) => {
+    const byM = {};
+    refs.forEach(({ m, id }) => { (byM[m] = byM[m] || new Set()).add(id); });
+    setTransactions((all) => {
+      const next = { ...all };
+      Object.entries(byM).forEach(([m, ids]) => { next[m] = (all[m] || []).map((x) => (ids.has(x.id) ? { ...x, ...patch } : x)); });
+      return next;
+    });
+  };
+  const addTripSub = () => {
+    const name = (window.prompt(t("Nom de la sous-catégorie ?")) || "").trim();
+    if (!name) return null;
+    const id = uid("sub");
+    setTripSubs((xs) => [...xs, { id, name }]);
+    return id;
+  };
   const tripTransactions = (trip, removed = false) => {
     const excluded = new Set(trip.excluded || []);
-    const own = bankLinesDuring(trip, { months, transactions }, [salaireCat, epargneCat, otherIncomeCat, transferCat])
+    const during = bankLinesDuring(trip, { months, transactions }, [salaireCat, epargneCat, otherIncomeCat, transferCat])
+      .filter(({ tx }) => tx.tripId === undefined || tx.tripId === trip.id)
       .map(({ tx, m }) => ({ ...tx, _from: "own", _m: m }));
+    const dIds = new Set(during.map((x) => x.id));
+    const given = Object.entries(transactions).flatMap(([m, list]) => (list || []).filter((tx) => tx.tripId === trip.id && !dIds.has(tx.id)).map((tx) => ({ ...tx, _from: "own", _m: m })));
+    const own = [...during, ...given];
     const perso = space.kind !== "household" ? [] : memberDocs.flatMap((d) => {
       const sp = specialCategories(d.data.categories || []);
       return bankLinesDuring(trip, d.data, [sp.salaire, sp.epargne, sp.otherIncome, sp.transfer]).map(({ tx }) => {
@@ -3977,7 +4058,10 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
     if (!f || tripFormError(f)) return;
     const fields = { name: f.name.trim(), start: f.start, end: f.end, budget: Number(f.budget) > 0 ? Number(f.budget) : 0 };
     if (f.id) setTrips((ts) => ts.map((x) => (x.id === f.id ? { ...x, ...fields } : x)));
-    else { const id = uid("trip"); setTrips((ts) => [...ts, { id, ...fields, budgets: {}, transactions: [] }]); setSelectedTrip(id); }
+    else {
+      const id = uid("trip"); setTrips((ts) => [...ts, { id, ...fields, budgets: {}, transactions: [] }]);
+      if (f.assign) { setVacFields(f.assign, { tripId: id }); setRecapSel({}); } else setSelectedTrip(id);
+    }
     setTripForm(null);
   };
   const deleteTrip = (trip) => {
@@ -4319,6 +4403,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
             <button className={view === "transactions" ? "active" : ""} onClick={() => goTo("transactions")}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"></path><path d="M3 6h.01M3 12h.01M3 18h.01"></path></svg>{t("Transactions")}</button>
             <button className={view === "budget" ? "active" : ""} onClick={() => goTo("budget")}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3"></path><path d="M1 14h6M9 8h6M17 16h6"></path></svg>{t("Budget")}</button>
             <button className={view === "vacances" ? "active" : ""} onClick={() => setView("vacances")}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"></rect><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"></path><path d="M3 13h18"></path></svg>{t("Vacances")}</button>
+            <button className={"nav-sub" + (view === "vacances" && selectedTrip === "__subs__" ? " active" : "")} onClick={() => { setView("vacances"); setSelectedTrip("__subs__"); }}>{t("Sous-catégories")}</button>
             <button className={view === "epargne" ? "active" : ""} onClick={() => setView("epargne")}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"></path></svg>{t("Épargne")}</button>
             <button className={view === "banques" ? "active" : ""} onClick={() => setView("banques")}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 10 12 4l9 6"></path><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8"></path><path d="M3 20h18"></path></svg>{t("Banques")}</button>
           </nav>
@@ -4525,7 +4610,9 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
       {view === "banques" && <BanksPanel household={household} members={members || []} notice={bankNotice} onSynced={ingestBankTransactions} />}
 
       {view === "vacances" && (() => {
-        const trip = trips.find((x) => x.id === selectedTrip) || trips[trips.length - 1] || null;
+        // "Récap" first (all the vacation lines), "Sous-catégories", or one trip.
+        const trip = trips.find((x) => x.id === selectedTrip) || null;
+        const vacPage = trip ? "trip" : selectedTrip === "__subs__" ? "subs" : "recap";
         const f = tripForm, formErr = f ? tripFormError(f) : "";
         const setF = (k, v) => setTripForm((x) => ({ ...x, [k]: v }));
         const list = trip ? tripTransactions(trip).sort((a, b) => (a.date || "").localeCompare(b.date || "")) : [];
@@ -4552,12 +4639,16 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
         return (<React.Fragment>
           <div className="month-bar">
             <div className="acc-pills" role="tablist" aria-label={t("Vacances")}>
+              <button role="tab" aria-selected={vacPage === "recap"} className={"acc-pill" + (vacPage === "recap" ? " active" : "")} onClick={() => setSelectedTrip("__recap__")}>
+                {t("Récap")}{vacCat && <span className="m">{fmt(Math.round(vacLines.reduce((x, l) => x + (Number(l.tx.amount) || 0), 0)))}</span>}
+              </button>
               {trips.map((x) => (
                 <button key={x.id} role="tab" aria-selected={!!trip && x.id === trip.id} className={"acc-pill" + (trip && x.id === trip.id ? " active" : "")} onClick={() => { setSelectedTrip(x.id); setOpenTripTx(null); }}>
                   {x.name}<span className="m">{fmt(Math.round(tripSpent(x)))}</span>
                 </button>
               ))}
               <button className="acc-pill" style={{ borderStyle: "dashed", fontWeight: 500 }} onClick={() => setTripForm({ name: "", start: "", end: "" })}>{t("+ Vacances")}</button>
+              <button role="tab" aria-selected={vacPage === "subs"} className={"acc-pill" + (vacPage === "subs" ? " active" : "")} onClick={() => setSelectedTrip("__subs__")}>{t("⚙ Sous-catégories")}</button>
             </div>
           </div>
 
@@ -4579,11 +4670,108 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
             </div>
           )}
 
-          {!trip && !f && (
+          {!trips.length && !f && vacPage === "recap" && (
             <div className="panel"><div className="import-hint" style={{ padding: "22px 26px", fontSize: 15 }}>
               {t("Créez un onglet par voyage (ex : « Espagne », du 12 au 26 octobre) avec « + Vacances ». Il reprend tout seul les dépenses de vos comptes bancaires entre ces dates (comptes joints et perso), qui restent aussi dans leurs mois. Ajoutez-y les dépenses en espèces. Vous y voyez le total, par catégorie et par jour.")}
             </div></div>
           )}
+
+          {vacPage === "subs" && (
+            <div className="panel">
+              <div className="panel-title">{t("Sous-catégories des voyages")}</div>
+              <div className="import-hint" style={{ padding: "0 16px 8px" }}>{t("Les mêmes pour tous les voyages. Changer un nom le change partout.")}</div>
+              <div className="sub-list">
+                {tripSubs.map((x) => (
+                  <input key={x.id} type="text" className="sub-name" aria-label={t("Nom de la sous-catégorie")} value={x.name}
+                    onChange={(e) => setTripSubs((xs) => xs.map((y) => (y.id === x.id ? { ...y, name: e.target.value } : y)))} />
+                ))}
+              </div>
+              <button className="add-line" onClick={addTripSub}>{t("+ Ajouter une sous-catégorie")}</button>
+            </div>
+          )}
+
+          {vacPage === "recap" && (() => {
+            if (!vacCat) return <div className="panel"><div className="import-hint" style={{ padding: 16 }}>{t("Aucune catégorie « Vacances » ou « Voyages » dans ce budget.")}</div></div>;
+            const subName = (id) => tripSubs.find((x) => x.id === id)?.name || "";
+            const rows = vacLines.map((l) => ({ ...l, trip: tripOfLine(l.tx), guessed: l.tx.tripId === undefined && !!tripOfLine(l.tx), sub: subName(l.tx.tripSub) ? l.tx.tripSub : "" }))
+              .sort((a, b) => (b.tx.date || "").localeCompare(a.tx.date || ""));
+            const amt = (list) => list.reduce((x, r) => x + (Number(r.tx.amount) || 0), 0);
+            const shown = rows.filter((r) => !recapFilter ? true : recapFilter === "__notrip__" ? !r.trip : recapFilter === "__nosub__" ? !r.sub : r.trip === recapFilter);
+            const picked = shown.filter((r) => recapSel[r.tx.id]);
+            const refs = (list) => list.map((r) => ({ m: r.m, id: r.tx.id }));
+            const pickTrip = (list, v) => {
+              if (v === "__new__") { const d = list[0]?.tx.date || ""; setTripForm({ name: "", start: d, end: d, assign: refs(list) }); return; }
+              setVacFields(refs(list), { tripId: v === "__none__" ? "" : v }); setRecapSel({});
+            };
+            const pickSub = (list, v) => {
+              if (v === "__new__") { v = addTripSub(); if (!v) return; }
+              setVacFields(refs(list), { tripSub: v || undefined }); setRecapSel({});
+            };
+            const tripSelect = (value, onPick, label, guessed) => (
+              <select className={"tx-select" + (guessed ? " guessed" : "")} aria-label={label} value={value} onChange={(e) => onPick(e.target.value)}>
+                <option value="__none__">{t("Non affecté")}</option>
+                {trips.map((x) => (<option key={x.id} value={x.id}>{x.name}{guessed && value === x.id ? " (?)" : ""}</option>))}
+                <option value="__new__">{t("+ Nouveau voyage…")}</option>
+              </select>
+            );
+            const subSelect = (value, onPick, label) => (
+              <select className="tx-select" aria-label={label} value={value} onChange={(e) => onPick(e.target.value)}>
+                <option value="">{t("Sous-catégorie…")}</option>
+                {tripSubs.map((x) => (<option key={x.id} value={x.id}>{x.name}</option>))}
+                <option value="__new__">{t("+ Nouvelle…")}</option>
+              </select>
+            );
+            const chip = (value, label, n) => (
+              <button type="button" className={"tx-filter" + (recapFilter === value ? " active" : "")} onClick={() => { setRecapFilter(recapFilter === value ? "" : value); setRecapSel({}); }}>{label}{n !== undefined ? " · " + n : ""}</button>
+            );
+            const byTrip = [...trips.map((x) => ({ id: x.id, name: x.name })), { id: "", name: t("Non affecté") }]
+              .map((x) => ({ ...x, list: rows.filter((r) => r.trip === x.id) })).filter((x) => x.list.length);
+            const bySub = [...tripSubs, { id: "", name: t("Sans sous-catégorie") }].map((x) => ({ ...x, list: rows.filter((r) => r.sub === x.id) })).filter((x) => x.list.length);
+            const allPicked = shown.length > 0 && picked.length === shown.length;
+            return (
+              <div className="panel recap-panel">
+                <div className="panel-title">{t("Toutes les transactions « {cat} »", { cat: vacCat.name })}</div>
+                <div className="recap-sums">
+                  <div><div className="hero-label">{t("Par voyage")}</div>
+                    {byTrip.map((x) => (<div key={"t" + x.id} className="recap-sum"><span>{x.name}</span><strong>{fmt(Math.round(amt(x.list)))}</strong></div>))}</div>
+                  <div><div className="hero-label">{t("Par sous-catégorie")}</div>
+                    {bySub.map((x) => (<div key={"s" + x.id} className="recap-sum"><span>{x.name}</span><strong>{fmt(Math.round(amt(x.list)))}</strong></div>))}</div>
+                </div>
+                <div className="tx-filters" style={{ padding: "0 16px" }}>
+                  {chip("", t("Toutes"), rows.length)}
+                  {chip("__notrip__", t("Non affectées"), rows.filter((r) => !r.trip).length)}
+                  {chip("__nosub__", t("Sans sous-catégorie"), rows.filter((r) => !r.sub).length)}
+                  {trips.filter((x) => rows.some((r) => r.trip === x.id)).map((x) => <React.Fragment key={x.id}>{chip(x.id, x.name)}</React.Fragment>)}
+                </div>
+                <div className={"tx-bulk recap-bulk" + (picked.length ? " on" : "")}>
+                  <label className="tx-bulk-all">
+                    <input type="checkbox" checked={allPicked} onChange={() => setRecapSel(allPicked ? {} : Object.fromEntries(shown.map((r) => [r.tx.id, true])))} />
+                    {t("{n} sélectionnée(s)", { n: picked.length })}
+                  </label>
+                  {picked.length > 0 && tripSelect("", (v) => v && pickTrip(picked, v), t("Affecter au voyage"))}
+                  {picked.length > 0 && subSelect("", (v) => v && pickSub(picked, v), t("Sous-catégorie"))}
+                </div>
+                {shown.length === 0 ? <div className="import-hint" style={{ padding: 16 }}>{t("Aucune transaction ne correspond.")}</div> : (
+                  <div className="recap-list">
+                    {shown.map((r) => (
+                      <div key={r.tx.id} className={"recap-row" + (recapSel[r.tx.id] ? " picked" : "")}>
+                        <input type="checkbox" aria-label={t("Sélectionner")} checked={!!recapSel[r.tx.id]} onChange={() => setRecapSel((x) => ({ ...x, [r.tx.id]: !x[r.tx.id] }))} />
+                        <div className="recap-main">
+                          <div className="recap-label" title={r.tx.label}>{prettyTxLabel(r.tx.label)}</div>
+                          <div className="recap-meta">{fmtDay(r.tx.date)}{r.guessed ? " · " + t("voyage deviné d'après la date") : ""}</div>
+                        </div>
+                        <div className={"recap-amt" + (Number(r.tx.amount) < 0 ? " in" : "")}>{Number(r.tx.amount) < 0 ? "+" : "−"}{fmt(Math.abs(Number(r.tx.amount) || 0))}</div>
+                        <div className="recap-picks">
+                          {tripSelect(r.trip || "__none__", (v) => pickTrip([r], v), t("Voyage"), r.guessed)}
+                          {subSelect(r.sub, (v) => pickSub([r], v), t("Sous-catégorie"))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
 
           {trip && (<React.Fragment>
             <div className="panel trip-card">
@@ -4609,6 +4797,21 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
                 <span className="import-hint" style={{ alignSelf: "center" }}>{t("Les dépenses bancaires entre ces dates sont reprises automatiquement.")}</span>
               </div>
             </div>
+
+            {vacCat && list.some((tx) => tx.categoryId === vacCat.id) && (() => {
+              const vl = list.filter((tx) => tx.categoryId === vacCat.id);
+              const subs = [...tripSubs, { id: "", name: t("Sans sous-catégorie") }]
+                .map((x) => ({ ...x, v: vl.filter((tx) => (tripSubs.some((y) => y.id === tx.tripSub) ? tx.tripSub : "") === x.id).reduce((a, tx) => a + (Number(tx.amount) || 0), 0), n: vl.filter((tx) => (tripSubs.some((y) => y.id === tx.tripSub) ? tx.tripSub : "") === x.id).length }))
+                .filter((x) => x.n > 0);
+              return (
+                <div className="panel">
+                  <div className="panel-title">{t("« {cat} » par sous-catégorie", { cat: vacCat.name })}</div>
+                  <div className="recap-sums" style={{ gridTemplateColumns: "1fr" }}><div>
+                    {subs.map((x) => (<div key={x.id || "_"} className="recap-sum"><span>{x.name}</span><strong>{fmt(Math.round(x.v))}</strong></div>))}
+                  </div></div>
+                </div>
+              );
+            })()}
 
             <div className="panel">
               <div className="panel-title" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>

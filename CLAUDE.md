@@ -51,3 +51,13 @@ badge ⇄ permet de basculer une ligne entre épargne et virement interne.
 
 - Épargné = revenus − dépenses, en ignorant les mouvements internes.
 - Les relevés des comptes d'épargne servent seulement à savoir où est l'argent (« Placé »).
+
+## Vacances
+
+- Le Récap liste les lignes de la catégorie « Vacances - voyages » du budget affiché (pas celles des
+  budgets perso). Chaque ligne peut être affectée à un voyage et à une sous-catégorie.
+- Une ligne non affectée à la main est rattachée au voyage pendant lequel elle est datée (devinée).
+  Une ligne affectée à un voyage compte dans ce voyage même hors de ses dates ; affectée ailleurs
+  (ou « Non affecté »), elle sort du voyage de ses dates.
+- Les sous-catégories sont communes à tous les voyages (Vacances › Sous-catégories).
+- Rien de tout cela ne change le budget mensuel.
