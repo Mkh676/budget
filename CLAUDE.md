@@ -15,22 +15,23 @@ Le dépôt est public : n'écrire ici aucun nom réel, e-mail ou IBAN.
 
 ## Virements nommant un membre du foyer
 
-Un virement (entrant ou sortant) dont le libellé nomme un membre du foyer (son nom dans l'app ou
-le titulaire d'un de ses comptes bancaires) :
+Un virement (entrant ou sortant) dont **la personne en face** est un membre du foyer (le nom vient
+juste après « VIR INST », « VIREMENT DEPUIS… » et correspond au titulaire d'un compte connecté).
+Un salaire ou un remboursement qui mentionne seulement le nom d'un membre ne compte pas, ni un
+proche qui porte le même nom de famille.
 
-- **S'il a une correspondance sur un compte connecté** (n'importe lequel du foyer : le même montant
-  dans l'autre sens) → **virement interne** (neutre).
-- **S'il n'a pas de correspondance** → l'argent va vers (ou vient d') un compte du membre qui
-  n'est pas connecté à l'app (Livret A, LDD…) → **épargne** : un virement sortant l'alimente, un
-  virement entrant la diminue (retrait).
+- **S'il a une correspondance sur un compte connecté le même jour** (n'importe lequel du foyer :
+  le même montant dans l'autre sens) → **virement interne** (neutre). Les virements internes sont
+  instantanés ; seul le week-end compte comme un jour (samedi, dimanche et lundi), car une banque
+  date du lundi un virement du week-end.
+- **Sinon** → l'argent va vers (ou vient d') un compte du membre qui n'est pas connecté à l'app
+  (Livret A, LDD…) → **épargne** : un virement sortant l'alimente, un virement entrant la diminue (retrait).
+- **Toute l'épargne compte dans le Foyer**, même celle faite depuis un compte perso. Dans le Perso,
+  la ligne est marquée « Épargne · comptée dans le Foyer » ; elle s'ajoute à l'« Épargné » du Foyer
+  (mais pas au « Reste » du Foyer, puisque l'argent n'est pas sorti de ses comptes).
 
-Les lignes classées à la main par l'utilisateur ne sont jamais modifiées automatiquement.
-
-À confirmer avant de coder :
-- la tolérance de date pour la correspondance (proposé : ±3 jours, montant exact) ;
-- où compter l'épargne faite depuis un compte perso vers l'épargne commune (LDD) : dans le Perso
-  ou dans le Foyer ;
-- les noms de titulaires apparentés mais qui ne sont pas un membre du foyer.
+Les lignes classées à la main par l'utilisateur ne sont jamais modifiées automatiquement ; le
+badge ⇄ permet de basculer une ligne entre épargne et virement interne.
 
 ## Total du foyer
 

@@ -715,6 +715,9 @@ const EN = {
   "Chargement…": "Loading…",
   "Chargement du budget…": "Loading the budget…",
   "Réessayer": "Try again",
+  "Cliquer pour basculer entre « épargne » et « virement interne »": "Click to switch between “savings” and “internal transfer”",
+  "Épargne commune": "Common savings",
+  "Épargne · comptée dans le Foyer": "Savings · counted in the household",
   "Coché : un remboursement dans cette catégorie (mutuelle, assurance…) diminue la dépense. Décoché : il compte comme un revenu.": "Checked: a refund in this category (health insurance, insurance…) reduces the spending. Unchecked: it counts as income.",
   "Remboursements déduits de la dépense": "Refunds reduce the spending",
   "Cliquer pour basculer entre « déduit de la dépense » et « compté en revenu »": "Click to switch between “reduces the spending” and “counts as income”",
@@ -1729,93 +1732,98 @@ function fillInternalTransfers(txsByMonth, categories, isInternal, pick) {
   return changed ? out : txsByMonth;
 }
 
-// ---------- Savings recognition (Livret A / LDD) ----------
-// Transfers to and from savings accounts that aren't connected are recognised from their bank
-// labels, then put in "Épargne" (money saved; a withdrawal is negative) or "Virement interne".
-// - Perso: LCL transfers between your own accounts ("VIR SEPA <you> SCA…" out, "VIREMENT <you>
-//   SCR…" in) are your Livret A — unless the money just came from the joint account with
-//   "epargne" in the label: then it is the common savings (LDD), counted in the household.
-// - Household: the joint account sending to a member with "epargne" is put on the LDD; money
-//   coming back from the LDD (to the LCL joint account, passed on to the joint account) is a
-//   withdrawal. "<you> OU M…" is a joint account of yours: an internal transfer.
-// - LCL's round-ups ("TOTAL OPTION SYSTEM' EPARGNE") are Livret A savings; the round-up note
-//   on card lines is not.
-// Lines you categorised yourself are never changed.
-const LCL_OWN_TRANSFER = /^virement (vir sepa|virement) /;
-const JOINT_HOLDER = /\bou (m|mme|mr|mlle)\b/;
+// ---------- Savings recognition ----------
+// A transfer to or from a member of the household (the person on the other side of the transfer
+// is one of the holders of the connected accounts):
+// - if the same amount goes the other way on another connected account the same day, it is an
+//   internal transfer (neutral);
+// - otherwise the money went to (or came from) an account of that member that isn't connected
+//   (Livret A, LDD…): savings — money put aside, or a withdrawal (negative). All savings count in
+//   the household: in a personal budget the line is marked as such (transfer, saveAcct "ldd") and
+//   added to the household's savings.
+// Internal transfers are instant, but a bank books the weekend's on the Monday: Saturday, Sunday
+// and Monday count as the same day.
+// LCL's round-ups ("TOTAL OPTION SYSTEM' EPARGNE") are savings too; the round-up note on card
+// lines is not. Lines you categorised yourself are never changed.
+const CP_SKIP = new Set(["virement", "vir", "sepa", "inst", "instantane", "permanent", "recu", "emis", "depuis", "de", "du", "vers", "boursobank", "joint", "livret", "a", "versement", "plan", "d", "epargne", "creation", "compte", "mme", "mr", "m", "mle", "mlle", "madame", "monsieur"]);
+// Index of the holder named as the other side of a transfer, or -1. The name must come first
+// after "VIR INST", "VIREMENT DEPUIS…", etc., so a salary or a refund that merely mentions a
+// member ("EMPLOYEUR SALAIRE <member>") isn't taken for one, nor a relative ("<first name> <surname>").
+function counterpartyHolder(normalizedLabel, holders) {
+  const tk = normalizedLabel.split(" ").filter(Boolean);
+  let i = 0;
+  while (i < tk.length && CP_SKIP.has(tk[i])) i++;
+  const head = tk.slice(i, i + 4);
+  const has = (ws, x) => ws.some((w) => x === w || (x.length >= 4 && w.startsWith(x)));
+  // One person's names across accounts ("MME DUPONT MARTIN A", "Carte - MME ANNE DUPONT MARTIN").
+  const groups = [];
+  for (const ws of holders || []) {
+    const g = groups.find((x) => ws.filter((w) => x.includes(w)).length >= 2);
+    if (g) ws.forEach((w) => { if (!g.includes(w)) g.push(w); }); else groups.push([...ws]);
+  }
+  return groups.findIndex((ws) => ws.length >= 2 && head.length > 0 && has(ws, head[0]) && head.filter((x) => has(ws, x)).length >= 2);
+}
+// Lines of every connected account ({ account_id, tx_key, booking_date, amount }), indexed to find
+// the other side of a transfer.
+function buildBankIndex(rows) {
+  const byRef = new Map(), byKey = new Map();
+  for (const r of rows || []) {
+    const day = dateToDayNumber(r.booking_date), cents = Math.round((Number(r.amount) || 0) * 100);
+    if (day === null) continue;
+    byRef.set(r.account_id + ":" + r.tx_key, { acct: r.account_id, day, cents });
+    const k = day + "|" + cents;
+    if (!byKey.has(k)) byKey.set(k, new Set());
+    byKey.get(k).add(r.account_id);
+  }
+  return { byRef, byKey };
+}
+// Same day, with Saturday-Sunday-Monday as one day (day 0 = Thursday 1 Jan 1970; Monday = 4).
+function sameBankDays(day) {
+  const wd = ((day % 7) + 3) % 7; // 0 = Monday … 6 = Sunday
+  if (wd === 5) return [day, day + 1, day + 2];
+  if (wd === 6) return [day - 1, day, day + 1];
+  if (wd === 0) return [day - 2, day - 1, day];
+  return [day];
+}
+// true = the other side is on a connected account, false = it isn't, null = can't tell (not a bank line).
+function hasConnectedCounterpart(tx, bank) {
+  const me = bank && bank.byRef.get(tx.bankRef || "");
+  if (!me) return null;
+  return sameBankDays(me.day).some((d) => [...(bank.byKey.get(d + "|" + -me.cents) || [])].some((a) => a !== me.acct));
+}
 function detectSavings(txsByMonth, categories, ctx) {
   const sp = specialCategories(categories || []);
-  if (!sp.epargne || !sp.transfer || !ctx) return txsByMonth;
+  if (!sp.transfer || !ctx || !ctx.bank) return txsByMonth;
   const household = ctx.kind === "household";
-  const words = (household ? ctx.memberWords : ctx.ownerWords || []).filter((w) => w && w.length >= 3);
-  const named = (l) => words.some((w) => hasWord(l, w));
-  const lines = [];
+  if (household && !sp.epargne) return txsByMonth;
+  const saved = household ? { cat: sp.epargne.id, acct: "ldd" } : { cat: sp.transfer.id, acct: "ldd" };
+  const internal = { cat: sp.transfer.id, acct: "int" };
+  const verdict = new Map();
   for (const [m, list] of Object.entries(txsByMonth || {})) {
     (list || []).forEach((tx, i) => {
+      if (tx.categorySource === "manual" || tx.recurring || tx.feeId) return;
       const l = normText(tx.label);
-      lines.push({ m, i, tx, l, amt: Number(tx.amount) || 0, day: dateToDayNumber(tx.date), acct: (tx.bankRef || "").split(":")[0], transfer: operationType(tx.label) === "transfer" });
+      if (/\btotal option system epargne\b/.test(l)) { verdict.set(m + "|" + i, { m, i, tx, v: saved }); return; }
+      if (operationType(tx.label) === "card") {
+        if (/\boption system epargne\b/.test(l) && tx.categoryId === sp.epargne?.id && ["keyword", "rule"].includes(tx.categorySource)) verdict.set(m + "|" + i, { m, i, tx, v: { cat: "", acct: "" } });
+        return;
+      }
+      if (operationType(tx.label) !== "transfer" || counterpartyHolder(l, ctx.holders) < 0) return;
+      const linked = hasConnectedCounterpart(tx, ctx.bank);
+      if (linked === null) return;
+      verdict.set(m + "|" + i, { m, i, tx, v: linked ? internal : saved });
     });
-  }
-  const free = (x) => x.tx.categorySource !== "manual" && !x.tx.recurring && !x.tx.feeId && x.day !== null;
-  const verdict = new Map(); // line -> { cat, acct } (cat "" = clear a wrong guess)
-  const near = (a, b, from, to) => b.day - a.day >= from && b.day - a.day <= to;
-  const same = (a, b) => Math.abs(a + b) < 0.005; // opposite amounts
-  // The free line closest in date to `ref` that matches.
-  const pick = (pred, ref) => lines.filter((y) => !verdict.has(y) && pred(y)).sort((u, v) => Math.abs(u.day - ref.day) - Math.abs(v.day - ref.day))[0];
-  for (const x of lines) {
-    if (!free(x)) continue;
-    if (/\btotal option system epargne\b/.test(x.l)) { if (!household) verdict.set(x, { cat: sp.epargne.id, acct: "livretA" }); continue; }
-    if (operationType(x.tx.label) === "card" && /\boption system epargne\b/.test(x.l) && x.tx.categoryId === sp.epargne.id && ["keyword", "rule"].includes(x.tx.categorySource)) verdict.set(x, { cat: "", acct: "" });
-  }
-  const byDate = lines.filter((x) => x.day !== null).sort((u, v) => u.day - v.day);
-  const lclOwn = (x) => x.transfer && LCL_OWN_TRANSFER.test(x.l) && named(x.l) && !JOINT_HOLDER.test(x.l);
-  if (!household) {
-    // Money from the joint account for the common savings, passed on to the LDD.
-    for (const r of lines) {
-      if (!free(r) || verdict.has(r) || !r.transfer || r.amt >= 0 || !hasWord(r.l, "epargne") || LCL_OWN_TRANSFER.test(r.l) || !named(r.l)) continue;
-      verdict.set(r, { cat: sp.transfer.id, acct: "" });
-      const s = pick((y) => free(y) && lclOwn(y) && y.amt > 0 && same(r.amt, y.amt) && y.acct === r.acct && near(r, y, 0, 3), r);
-      if (s) verdict.set(s, { cat: sp.transfer.id, acct: "ldd" });
-    }
-    for (const x of lines) {
-      if (!free(x) || verdict.has(x) || !x.transfer || !LCL_OWN_TRANSFER.test(x.l) || !named(x.l)) continue;
-      verdict.set(x, JOINT_HOLDER.test(x.l) ? { cat: sp.transfer.id, acct: "" } : { cat: sp.epargne.id, acct: "livretA" });
-    }
-  } else {
-    // Joint account -> a member, "epargne": put on the LDD.
-    for (const x of lines) {
-      if (free(x) && !verdict.has(x) && x.transfer && x.amt > 0 && hasWord(x.l, "epargne") && !/\bsortie\b/.test(x.l) && !LCL_OWN_TRANSFER.test(x.l) && named(x.l)) verdict.set(x, { cat: sp.epargne.id, acct: "ldd" });
-    }
-    // Back from the LDD: "<member>" arrives on the LCL joint account (SCR) and is passed on to the
-    // joint account the same days, where it shows as "<member> OU M…".
-    for (const b of byDate) {
-      if (!free(b) || verdict.has(b) || !b.transfer || b.amt >= 0 || !JOINT_HOLDER.test(b.l) || LCL_OWN_TRANSFER.test(b.l) || !named(b.l)) continue;
-      const out = pick((y) => free(y) && y.transfer && y.amt > 0 && same(b.amt, y.amt) && y.acct !== b.acct && near(y, b, 0, 2), b);
-      const scr = out && pick((y) => free(y) && lclOwn(y) && y.amt < 0 && Math.abs(y.amt - b.amt) < 0.005 && y.acct === out.acct && near(y, out, 0, 2), out);
-      if (out) verdict.set(out, { cat: sp.transfer.id, acct: "" });
-      if (scr) { verdict.set(scr, { cat: sp.epargne.id, acct: "ldd" }); verdict.set(b, { cat: sp.transfer.id, acct: "" }); }
-      else verdict.set(b, { cat: sp.epargne.id, acct: "ldd" }); // the LCL line isn't in the budget: count the withdrawal here
-    }
-    // Same relay without the joint account's line.
-    for (const a of lines) {
-      if (!free(a) || verdict.has(a) || !lclOwn(a) || a.amt >= 0) continue;
-      const out = pick((y) => free(y) && y.transfer && y.amt > 0 && same(a.amt, y.amt) && y.acct === a.acct && !LCL_OWN_TRANSFER.test(y.l) && near(a, y, 0, 2), a);
-      if (!out) continue;
-      verdict.set(a, { cat: sp.epargne.id, acct: "ldd" });
-      verdict.set(out, { cat: sp.transfer.id, acct: "" });
-    }
   }
   let changed = false;
   const out = { ...txsByMonth };
-  for (const [x, v] of verdict) {
-    const tx = x.tx;
+  for (const { m, i, tx, v } of verdict.values()) {
     const src = v.cat ? "savings" : "";
     if (tx.categoryId === v.cat && (tx.categorySource || "") === src && (tx.saveAcct || "") === v.acct) continue;
-    if (out[x.m] === txsByMonth[x.m]) out[x.m] = [...txsByMonth[x.m]];
+    if (out[m] === txsByMonth[m]) out[m] = [...txsByMonth[m]];
     const next = { ...tx, categoryId: v.cat };
     if (src) next.categorySource = src; else delete next.categorySource;
     if (v.acct) next.saveAcct = v.acct; else delete next.saveAcct;
-    out[x.m][x.i] = next;
+    out[m][i] = next;
     changed = true;
   }
   return changed ? out : txsByMonth;
@@ -2422,6 +2430,22 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
   const [showCategories, setShowCategories] = useState(false);
   // Holder names of the household's bank accounts: [{ words, userId (whose budget it feeds) }].
   const [holders, setHolders] = useState([]);
+  // Every connected account's lines (date and amount), to find the other side of a transfer.
+  const [bankIndex, setBankIndex] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const rows = [];
+      for (let from = 0; from < 50000; from += 1000) {
+        const { data, error } = await sb.from("bank_transactions").select("account_id, tx_key, booking_date, amount").eq("household_id", household.id).order("id").range(from, from + 999);
+        if (error || !data) break;
+        rows.push(...data);
+        if (data.length < 1000) break;
+      }
+      if (alive && rows.length) setBankIndex(buildBankIndex(rows));
+    })();
+    return () => { alive = false; };
+  }, [household.id]);
   // Transaction list: search (keyword or amount), category filter, sort.
   const [txQuery, setTxQuery] = useState("");
   const [txCatFilter, setTxCatFilter] = useState(""); // "" = all, "__none__" = uncategorized, else a category id
@@ -2446,13 +2470,13 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
   // Personal budgets of the household's members, read for the household's trips (their card spending counts too).
   const [memberDocs, setMemberDocs] = useState([]);
   useEffect(() => {
-    if (view !== "vacances" || space.kind !== "household") return;
+    if (space.kind !== "household") return;
     let alive = true;
     sb.from("member_budget").select("user_id, data").eq("household_id", household.id).then(({ data }) => {
       if (alive) setMemberDocs((data || []).map((r) => ({ userId: r.user_id, name: (members || []).find((m) => m.userId === r.user_id)?.name || r.data?.ownerName || "?", data: r.data || {} })));
     });
     return () => { alive = false; };
-  }, [view, space.kind, household.id]);
+  }, [space.kind, household.id]);
   const [selectedAccount, setSelectedAccount] = useState(initialPlace.view === "epargne" ? initialPlace.key : null); // savings account shown on the Épargne page // { salaire: bool, epargne: bool } — detail list under the "(auto)" lines
   const [dragCategoryId, setDragCategoryId] = useState(null);
   const [dragOverCategoryId, setDragOverCategoryId] = useState(null);
@@ -2666,12 +2690,16 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
   const categorySplit = (m, catId) => splitCategoryLines(monthTransactions(m).filter((t) => t.categoryId === catId), categories.find((c) => c.id === catId));
   const categorySpent = (m, catId) => categorySplit(m, catId).spent;
 
-  // Transfers to and from the Livret A / LDD are recognised as they arrive (see detectSavings).
-  const savingsCtx = useMemo(() => ({
-    kind: space.kind,
-    ownerWords: space.kind === "member" ? [...normText(space.name || "").split(" "), ...holders.filter((h) => h.userId === space.userId).flatMap((h) => h.words)] : [],
-    memberWords: nameWords || [],
-  }), [space.kind, space.name, space.userId, (nameWords || []).join(" "), holders]);
+  // Transfers between members and to their savings are recognised as they arrive (see detectSavings).
+  const savingsCtx = useMemo(() => ({ kind: space.kind, holders: holders.map((h) => h.words), bank: bankIndex }), [space.kind, holders, bankIndex]);
+  // In the household: the members' lines that went to their savings (recognised the same way,
+  // even if the member hasn't opened their budget since).
+  const memberSavingLines = useMemo(() => space.kind !== "household" || !bankIndex ? [] : memberDocs.flatMap((d) => {
+    const cats = d.data.categories || [], tr = specialCategories(cats).transfer;
+    if (!tr) return [];
+    const txs = detectSavings(d.data.transactions || {}, cats, { kind: "member", holders: holders.map((h) => h.words), bank: bankIndex });
+    return Object.values(txs).flat().filter((x) => x && x.categoryId === tr.id && x.saveAcct === "ldd");
+  }), [space.kind, memberDocs, holders, bankIndex]);
   useEffect(() => {
     if (!loaded) return;
     let next = detectSavings(transactions, rawCategories, savingsCtx);
@@ -2682,11 +2710,11 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
   }, [transactions, rawCategories, savingsCtx, loaded, holders]);
   // One click on a savings badge switches the line between saved and internal transfer.
   const toggleSavingsLine = (m, tx) => {
-    if (!epargneCat || !transferCat) return;
-    const toSaved = tx.categoryId !== epargneCat.id;
-    const acct = space.kind === "household" ? (toSaved ? "ldd" : "") : (toSaved ? "livretA" : "ldd");
+    if (!transferCat || (space.kind === "household" && !epargneCat)) return;
+    const toSaved = space.kind === "household" ? tx.categoryId !== epargneCat.id : tx.saveAcct !== "ldd";
+    const cat = space.kind === "household" && toSaved ? epargneCat.id : transferCat.id;
     const real = txMonth(m, tx.id);
-    setTransactions((all) => ({ ...all, [real]: (all[real] || []).map((x) => x.id === tx.id ? { ...x, categoryId: toSaved ? epargneCat.id : transferCat.id, categorySource: "manual", saveAcct: acct } : x) }));
+    setTransactions((all) => ({ ...all, [real]: (all[real] || []).map((x) => x.id === tx.id ? { ...x, categoryId: cat, categorySource: "manual", saveAcct: toSaved ? "ldd" : "int" } : x) }));
   };
   // Salaire/Épargne are income & savings categories, not expense categories —
   // detected by name so this works whether they came from the default
@@ -2738,7 +2766,14 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
     setTransactions((all) => ({ ...all, [real]: (all[real] || []).map((x) => x.id === tx.id ? { ...x, refundMode: mode === (netsRefunds(cat) ? "net" : "income") ? undefined : mode } : x) }));
   };
   const monthIncome = (m) => (income[realMonth(m)] || []).reduce((s, l) => s + (Number(l.amount) || 0), 0) + salaryFromTransactions(m) + otherIncomeFromTransactions(m) + receivedInSpending(m);
-  const monthSavings = (m) => (Number(savings[realMonth(m)]) || 0) + epargneFromTransactions(m);
+  // All savings count in the household: the members' transfers to their savings accounts too.
+  const inPeriod = (m, date) => {
+    if (isCycleId(m)) { const c = cycles.find((x) => x.id === m), d = dateToDayNumber(date || ""); return !!c && d !== null && d >= c.start && d <= c.end; }
+    const mo = months.find((x) => x.id === m);
+    return !!mo && monthSortKey(mo) === String(date || "").slice(0, 7);
+  };
+  const membersSaved = (m) => space.kind !== "household" ? 0 : memberSavingLines.reduce((s, x) => s + (inPeriod(m, x.date) ? Number(x.amount) || 0 : 0), 0);
+  const monthSavings = (m) => (Number(savings[realMonth(m)]) || 0) + epargneFromTransactions(m) + membersSaved(m);
   const monthBudgetTotal = expenseCategories.reduce((s, c) => s + (Number(c.budget) || 0), 0);
   // Spending not (yet) in any category — no category, or one that was deleted.
   // Only money going out counts: an uncategorized incoming amount could be a
@@ -2748,7 +2783,8 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
     .reduce((s, t) => s + Number(t.amount), 0);
   const monthActualTotal = (m) => expenseCategories.reduce((s, c) => s + categorySpent(m, c.id), 0) + uncategorizedSpent(m);
   const monthTransferred = (m) => (transferCat ? categoryTotal(m, transferCat.id) : 0);
-  const monthRestant = (m) => monthIncome(m) - monthActualTotal(m) - monthSavings(m) - monthTransferred(m);
+  // The members' own savings came out of their accounts, not the household's: not subtracted here.
+  const monthRestant = (m) => monthIncome(m) - monthActualTotal(m) - (monthSavings(m) - membersSaved(m)) - monthTransferred(m);
 
 
   const updateCategoryBudget = (id, v) => setCategories((cs) => cs.map((c) => (c.id === id ? { ...c, budget: v } : c)));
@@ -5055,11 +5091,10 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
                           {!cat && <span className="tx-badge bad">{t("À trier")}</span>}
                           {tx.saveAcct && cat && (cat.id === epargneCat?.id || cat.id === transferCat?.id) && (
                             <button type="button" className="tx-badge sav" disabled={selectMode}
-                              title={t(space.kind === "household" ? "Cliquer pour basculer entre « épargne LDD » et « virement interne »" : "Cliquer pour basculer entre Livret A (ton épargne) et LDD (épargne commune, comptée dans le Foyer)")}
+                              title={t("Cliquer pour basculer entre « épargne » et « virement interne »")}
                               onClick={() => toggleSavingsLine(viewId, tx)}>
-                              {cat.id === epargneCat?.id
-                                ? (tx.saveAcct === "ldd" ? t("LDD · épargne commune") : t("Livret A")) + (Number(tx.amount) < 0 ? " · " + t("retrait") : "")
-                                : (tx.saveAcct === "ldd" ? t("LDD · compté dans le Foyer") : t("Virement interne"))} ⇄
+                              {tx.saveAcct === "int" ? t("Virement interne")
+                                : t(space.kind === "household" ? "Épargne commune" : "Épargne · comptée dans le Foyer") + (Number(tx.amount) < 0 ? " · " + t("retrait") : "")} ⇄
                             </button>
                           )}
                           {cat && Number(tx.amount) < 0 && expenseCategories.some((c) => c.id === cat.id) && (
