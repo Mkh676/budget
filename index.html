@@ -614,6 +614,10 @@
 .transfer-check.warn { color: var(--red); background: none; border: 0; padding: 0; text-align: left; cursor: pointer; font: inherit; font-size: 15px; font-weight: 700; display: flex; flex-direction: column; }
 .transfer-check.warn:hover { text-decoration: underline; }
 .transfer-check-sub { font-size: 12px; font-weight: 600; color: var(--ink-soft); }
+.cat-group-row td { background: var(--sand); font-weight: 700; padding-top: 10px; padding-bottom: 10px; }
+  .cat-group-row input.cat-group-name { font-weight: 700; background: transparent; border-color: transparent; }
+  .cat-group-row input.cat-group-name:hover, .cat-group-row input.cat-group-name:focus { border-color: var(--rule); background: var(--paper); }
+  .cat-group-select { display: block; margin-top: 4px; font-size: 11px; padding: 3px 6px; width: auto; max-width: 100%; border: 1px solid var(--rule); border-radius: 8px; background: var(--paper); color: var(--ink-soft); }
 .tx-badge.info { background: var(--sand); color: var(--ink-soft); }
   button.tx-badge { cursor: pointer; }
   button.tx-badge:hover { filter: brightness(0.95); }
@@ -727,6 +731,13 @@ const EN = {
   "Chargement…": "Loading…",
   "Chargement du budget…": "Loading the budget…",
   "Réessayer": "Try again",
+  "Charges récurrentes": "Recurring costs",
+  "Charges variables": "Variable costs",
+  "Nom du groupe ?": "Group name?",
+  "Nom du groupe": "Group name",
+  "Sans groupe": "No group",
+  "Groupe": "Group",
+  "+ Nouveau groupe…": "+ New group…",
   "Catégories et budget mensuel": "Categories and monthly budget",
   "Le budget d'une catégorie vaut pour tous les mois. La colonne « Réel » montre le mois choisi en haut.": "A category's budget applies to every month. The \"Actual\" column shows the month picked above.",
   "Les transactions venant d'une banque ne peuvent pas être supprimées.": "Transactions from a bank can't be deleted.",
@@ -4195,6 +4206,22 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
   const curRestant = monthRestant(viewId);
   const curTransferCheck = transferCheck(viewId);
   const budgetPage = view === "budget";
+  // Budget page only: categories sorted into groups ("Charges récurrentes"…), in the order they first appear.
+  const budgetGroups = (() => {
+    if (!budgetPage || !expenseCategories.some((c) => c.group)) return [{ name: null, cats: expenseCategories }];
+    const names = [...new Set(expenseCategories.map((c) => c.group || ""))].sort((a, b) => (a === "") - (b === ""));
+    return names.map((name) => ({ name, cats: expenseCategories.filter((c) => (c.group || "") === name) }));
+  })();
+  const groupNames = [...new Set([...expenseCategories.map((c) => c.group).filter(Boolean), t("Charges récurrentes"), t("Charges variables")])];
+  const setCategoryGroup = (id, value) => {
+    if (value === "__new__") { value = (window.prompt(t("Nom du groupe ?")) || "").trim(); if (!value) return; }
+    setCategories((cs) => cs.map((x) => { if (x.id !== id) return x; const { group, ...rest } = x; return value ? { ...rest, group: value } : rest; }));
+  };
+  const renameGroup = (from, to) => {
+    to = (to || "").trim();
+    if (to === from) return;
+    setCategories((cs) => cs.map((x) => { if (x.group !== from) return x; const { group, ...rest } = x; return to ? { ...rest, group: to } : rest; }));
+  };
   const curMonthLabel = inCycle ? cycleLabel(curCycle) : displayMonth(months.find((m) => m.id === viewId)?.label);
 
   // Recurring fees: for each one, check whether a real transaction already
@@ -4981,7 +5008,25 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
         <table>
           <thead><tr><th style={{ width: 24 }}></th><th>{t("Catégorie")}</th><th className="num">{t("Budget mensuel")}</th><th className="num">{t("Réel ({m})", { m: curMonthLabel })}</th><th className="num">{t("Écart")}</th><th></th></tr></thead>
           <tbody>
-            {expenseCategories.map((c, idx) => {
+            {budgetGroups.map((g) => (<React.Fragment key={g.name === null ? "_all" : "g:" + g.name}>
+            {g.name !== null && (() => {
+              const b = g.cats.reduce((x, c) => x + (Number(c.budget) || 0), 0), r = g.cats.reduce((x, c) => x + categorySpent(viewId, c.id), 0);
+              return (
+                <tr className="cat-group-row">
+                  <td></td>
+                  <td>{g.name ? (
+                    <input type="text" className="cat-group-name" key={g.name} defaultValue={g.name} aria-label={t("Nom du groupe")}
+                      onBlur={(e) => renameGroup(g.name, e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") e.target.blur(); }} />
+                  ) : <span className="cat-group-name">{t("Sans groupe")}</span>}</td>
+                  <td className="num">{fmt(b)}</td>
+                  <td className="num">{fmt(r)}</td>
+                  <td className={"num " + (b - r >= 0 ? "diff-pos" : "diff-neg")}>{fmt(b - r)}</td>
+                  <td></td>
+                </tr>
+              );
+            })()}
+            {g.cats.map((c) => {
+              const idx = expenseCategories.indexOf(c);
               const total = categorySpent(viewId, c.id);
               const diff = (Number(c.budget) || 0) - total;
               const budget = Number(c.budget) || 0;
@@ -5023,6 +5068,13 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
                       <input type="checkbox" style={{ width: "auto", margin: 0 }} checked={netsRefunds(c)} onChange={(e) => setCategories((cs) => cs.map((x) => (x.id === c.id ? { ...x, netRefunds: e.target.checked } : x)))} />
                       {t("Remboursements déduits de la dépense")}
                     </label>
+                    {budgetPage && (
+                      <select className="cat-group-select" aria-label={t("Groupe")} value={c.group || ""} onChange={(e) => setCategoryGroup(c.id, e.target.value)}>
+                        <option value="">{t("Sans groupe")}</option>
+                        {groupNames.map((n) => (<option key={n} value={n}>{n}</option>))}
+                        <option value="__new__">{t("+ Nouveau groupe…")}</option>
+                      </select>
+                    )}
                     {curActualTotal > 0 && total !== 0 && (
                       <div style={{ fontSize: 10, color: "var(--ink-soft)", fontFamily: "var(--font-mono)", marginTop: 2 }}>
                         {t("{pct}% des dépenses du mois", { pct: Math.round((total / curActualTotal) * 100) })}
@@ -5048,6 +5100,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
                 </tr>
               );
             })}
+            </React.Fragment>))}
           </tbody>
           <tfoot>
             {uncategorizedSpent(viewId) > 0 && (
