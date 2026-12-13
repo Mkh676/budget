@@ -608,7 +608,11 @@
   .tx-badge.bad { background: var(--red-soft); color: var(--red-ink); }
   .tx-badge.warn { background: var(--amber-soft); color: var(--amber); }
   .tx-badge.sav { background: var(--blue-soft); color: var(--ink); }
-  .tx-badge.info { background: var(--sand); color: var(--ink-soft); }
+  .transfer-check { font-size: 15px; font-weight: 700; color: var(--green); }
+.transfer-check.warn { color: var(--red); background: none; border: 0; padding: 0; text-align: left; cursor: pointer; font: inherit; font-size: 15px; font-weight: 700; display: flex; flex-direction: column; }
+.transfer-check.warn:hover { text-decoration: underline; }
+.transfer-check-sub { font-size: 12px; font-weight: 600; color: var(--ink-soft); }
+.tx-badge.info { background: var(--sand); color: var(--ink-soft); }
   button.tx-badge { cursor: pointer; }
   button.tx-badge:hover { filter: brightness(0.95); }
   .tx-catcell { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
@@ -721,6 +725,12 @@ const EN = {
   "Chargement…": "Loading…",
   "Chargement du budget…": "Loading the budget…",
   "Réessayer": "Try again",
+  "Chaque virement interne a sa contrepartie sur un autre compte connecté le même jour.": "Every internal transfer has its other side on another connected account the same day.",
+  "✓ Soldés ({n})": "✓ Balanced ({n})",
+  "Ces virements n'ont pas de contrepartie le même jour sur un compte connecté : ils sont peut-être mal classés (dépense, revenu ou épargne). Cliquer pour les voir.": "These transfers have no other side on a connected account the same day: they may be in the wrong category (spending, income or savings). Click to see them.",
+  "⚠ {n} non soldé(s) · écart {amt}": "⚠ {n} unbalanced · gap {amt}",
+  "vérifier l'affectation": "check the category",
+  "Virements non soldés": "Unbalanced transfers",
   "{n} transaction(s) sur {total} · dépenses {out} · rentrées {in}": "{n} transaction(s) of {total} · spent {out} · received {in}",
   "{n} en {y}": "{n} in {y}",
   "Transactions affichées": "Transactions shown",
@@ -2870,6 +2880,24 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
     .reduce((s, t) => s + Number(t.amount), 0);
   const monthActualTotal = (m) => expenseCategories.reduce((s, c) => s + categorySpent(m, c.id), 0) + uncategorizedSpent(m);
   const monthTransferred = (m) => (transferCat ? categoryTotal(m, transferCat.id) : 0);
+  // Internal transfers should net out: each one has its other side on a connected account the same
+  // day (bank lines), or an opposite amount among this period's transfers (lines typed by hand).
+  // The rest points to a line put in "Virements internes" by mistake.
+  const transferCheck = (m) => {
+    if (!transferCat) return { n: 0, unsettled: [], gap: 0 };
+    const lines = monthTransactions(m).filter((t) => t.categoryId === transferCat.id && t.saveAcct !== "ldd");
+    const cents = (t) => Math.round((Number(t.amount) || 0) * 100);
+    const unsettled = lines.filter((tx) => {
+      const c = hasConnectedCounterpart(tx, bankIndex);
+      if (c !== null) return !c;
+      if (tx.bankRef && !bankIndex) return false; // bank lines not loaded yet: can't tell
+      const d = dateToDayNumber(tx.date);
+      if (d === null) return true;
+      const days = sameBankDays(d);
+      return !lines.some((o) => o !== tx && cents(o) === -cents(tx) && days.includes(dateToDayNumber(o.date)));
+    });
+    return { n: lines.length, unsettled, gap: unsettled.reduce((s, t) => s + (Number(t.amount) || 0), 0) };
+  };
   // The members' own savings came out of their accounts, not the household's: not subtracted here.
   const monthRestant = (m) => monthIncome(m) - monthActualTotal(m) - (monthSavings(m) - membersSaved(m)) - monthTransferred(m);
 
@@ -4108,6 +4136,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
   const curSavingsFromCategory = epargneFromTransactions(viewId);
   const curSavings = monthSavings(viewId);
   const curRestant = monthRestant(viewId);
+  const curTransferCheck = transferCheck(viewId);
   const curMonthLabel = inCycle ? cycleLabel(curCycle) : displayMonth(months.find((m) => m.id === viewId)?.label);
 
   // Recurring fees: for each one, check whether a real transaction already
@@ -4827,8 +4856,19 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           <div><div className="hero-label">{t("Revenus")}</div><div className="hero-num">{fmt(Math.round(curIncomeTotal))}</div></div>
           <div><div className="hero-label">{t("Épargné")}</div><div className="hero-num">{fmt(Math.round(curSavings))}</div></div>
-          {transferCat && monthTransferred(viewId) !== 0 && (
-            <div><div className="hero-label">{t("Virements internes")}</div><div className="hero-num">{monthTransferred(viewId) > 0 ? "−" : "+"}{fmt(Math.abs(Math.round(monthTransferred(viewId))))}</div></div>
+          {curTransferCheck.n > 0 && (
+            <div>
+              <div className="hero-label">{t("Virements internes")}</div>
+              {curTransferCheck.unsettled.length === 0 ? (
+                <div className="transfer-check ok" title={t("Chaque virement interne a sa contrepartie sur un autre compte connecté le même jour.")}>{t("✓ Soldés ({n})", { n: curTransferCheck.n })}</div>
+              ) : (
+                <button type="button" className="transfer-check warn" onClick={() => showInTransactions("__unsettled__")}
+                  title={t("Ces virements n'ont pas de contrepartie le même jour sur un compte connecté : ils sont peut-être mal classés (dépense, revenu ou épargne). Cliquer pour les voir.")}>
+                  {t("⚠ {n} non soldé(s) · écart {amt}", { n: curTransferCheck.unsettled.length, amt: fmt(Math.abs(Math.round(curTransferCheck.gap))) })}
+                  <span className="transfer-check-sub">{t("vérifier l'affectation")}</span>
+                </button>
+              )}
+            </div>
           )}
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -5145,11 +5185,13 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
               const catOf = (tx) => categories.find((c) => c.id === tx.categoryId);
               const catName = (tx) => catOf(tx)?.name || "";
               const toCheck = (tx) => !!catOf(tx) && (tx.categorySource === "keyword" || tx.categorySource === "internal");
+              const unsettledIds = new Set(transferCheck(txListId).unsettled.map((x) => x.id));
               const matchesCategory = (tx) =>
                 !txCatFilter ? true :
                 txCatFilter === "__none__" ? !catOf(tx) :
                 txCatFilter === "__check__" ? toCheck(tx) :
                 txCatFilter === "__rec__" ? !!tx.recurring :
+                txCatFilter === "__unsettled__" ? unsettledIds.has(tx.id) :
                 tx.categoryId === txCatFilter;
               const day = (tx) => { const d = dateToDayNumber(tx.date); return d === null ? -Infinity : d; };
               const sorters = {
@@ -5336,6 +5378,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
                   />
                   <div className="tx-filters">
                     {chip("", t("Toutes"))}
+                    {unsettledIds.size > 0 && chip("__unsettled__", t("Virements non soldés"), unsettledIds.size)}
                     {counts.check > 0 && chip("__check__", t("À vérifier"), counts.check)}
                     {counts.check > 0 && (
                       <button type="button" className="tx-filter confirm-all" title={t("Confirme toutes les catégories devinées (« ? ») de ce mois")}
