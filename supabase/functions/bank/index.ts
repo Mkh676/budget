@@ -107,12 +107,22 @@ const toRow = async (t: any) => {
   const label = info && party && !info.toLowerCase().includes(party.toLowerCase()) ? `${party} · ${info}` : info || party || "Opération bancaire";
   const ref = t.entry_reference || t.transaction_id || "";
   const tx_key = ref ? "ref:" + ref : "h:" + (await sha(`${date}|${amount.toFixed(2)}|${label}`));
-  return { tx_key, booking_date: date, amount: Math.round(amount * 100) / 100, label, bank_cat: t.bank_transaction_code?.description || null };
+  // The other side of the transaction (who sent or received the money), when the bank gives it.
+  const otherParty = t.credit_debit_indicator === "CRDT" ? t.debtor : t.creditor;
+  const otherAccount = t.credit_debit_indicator === "CRDT" ? t.debtor_account : t.creditor_account;
+  const iban = String(otherAccount?.iban || otherAccount?.other?.identification || "").replace(/\s+/g, "").toUpperCase();
+  return {
+    tx_key, booking_date: date, amount: Math.round(amount * 100) / 100, label,
+    bank_cat: t.bank_transaction_code?.description || null,
+    counterparty_name: (otherParty?.name || "").trim() || null,
+    counterparty_iban: iban || null,
+  };
 };
 
 const syncAccount = async (acc: any) => {
   const start = acc.start_date as string;
-  let from = acc.synced_until ? addDays(acc.synced_until, -7) : start;
+  // Accounts synced before the counterparty columns existed fetch their whole history once more.
+  let from = acc.synced_until && acc.details_backfilled ? addDays(acc.synced_until, -7) : start;
   if (from < start) from = start;
   const fetchAll = async (dateFrom: string) => {
     const out: any[] = [];
@@ -151,7 +161,16 @@ const syncAccount = async (acc: any) => {
     if (error) throw new Error("save: " + error.message);
     added += (data || []).length;
   }
-  await admin.from("bank_accounts").update({ synced_until: today() }).eq("id", acc.id);
+  // Lines saved earlier get the counterparty once the bank sends it. The payload holds the
+  // same bank data as before, so only the two counterparty columns really change.
+  // (one row per key: an update may not touch the same row twice in one statement)
+  const withParty = [...new Map(rows.filter((r) => r.counterparty_name || r.counterparty_iban).map((r) => [r.tx_key, r])).values()];
+  for (let i = 0; i < withParty.length; i += 200) {
+    const { error } = await admin.from("bank_transactions")
+      .upsert(withParty.slice(i, i + 200), { onConflict: "account_id,tx_key" });
+    if (error) throw new Error("save counterparty: " + error.message);
+  }
+  await admin.from("bank_accounts").update({ synced_until: today(), details_backfilled: true }).eq("id", acc.id);
   return { fetched: rows.length, added, note };
 };
 

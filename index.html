@@ -2777,7 +2777,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
     // received. The bank's sign is the opposite (negative = spent), so flip it.
     return buildImportRows(table.rows.map((r) => ({ date: r.date, label: r.label, amount: -r.amount, bankCat: r.bankCat, bankParent: r.bankParent })), ownTxs);
   };
-  // Turns bank lines ({ date, label, amount (+ = spent), bankCat?, bankRef? }) into
+  // Turns bank lines ({ date, label, amount (+ = spent), bankCat?, bankRef?, cpName?, cpIban? }) into
   // categorized rows, each flagged `duplicate` when it is already in the budget.
   // Lines from the bank connection carry a bankRef (account + bank reference): the same
   // bankRef is never added twice, and a line already imported from a CSV statement
@@ -2864,6 +2864,8 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
         ...(categorySource ? { categorySource } : {}),
         importSig: signatureOf(candidate), // original bank data, kept even if the row is edited later
         ...(candidate.bankRef ? { bankRef: candidate.bankRef } : {}),
+        ...(candidate.cpName ? { cpName: candidate.cpName } : {}), // other side of the line (name / IBAN), from the bank
+        ...(candidate.cpIban ? { cpIban: candidate.cpIban } : {}),
         ...(fee && fee.categoryId === categoryId ? { feeId: fee.id } : {}),
         duplicate: isDup,
       });
@@ -3202,14 +3204,14 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
     bankIngesting.current = true;
     try {
       const { data, error } = await sb.from("bank_transactions")
-        .select("id, booking_date, amount, label, bank_cat, tx_key, account_id, bank_accounts(target, target_user_id)")
+        .select("id, booking_date, amount, label, bank_cat, tx_key, account_id, counterparty_name, counterparty_iban, bank_accounts(target, target_user_id)")
         .eq("household_id", household.id).is("consumed_at", null).order("booking_date").range(0, 4999);
       if (error || !data) return;
       const mine = data.filter((r) => r.bank_accounts && (space.kind === "household"
         ? r.bank_accounts.target === "household"
         : r.bank_accounts.target === "member" && r.bank_accounts.target_user_id === space.userId));
       if (!mine.length) return;
-      const rows = buildImportRows(mine.map((r) => ({ date: r.booking_date, label: r.label, amount: Number(r.amount) || 0, bankCat: r.bank_cat || "", bankRef: r.account_id + ":" + r.tx_key })));
+      const rows = buildImportRows(mine.map((r) => ({ date: r.booking_date, label: r.label, amount: Number(r.amount) || 0, bankCat: r.bank_cat || "", bankRef: r.account_id + ":" + r.tx_key, cpName: r.counterparty_name || "", cpIban: r.counterparty_iban || "" })));
       const dupCount = rows.filter((r) => r.duplicate).length;
       const newRows = rows.filter((r) => !r.duplicate).map(({ duplicate, ...r }) => r);
       const ids = mine.map((r) => r.id);
