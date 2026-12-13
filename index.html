@@ -719,6 +719,9 @@ const EN = {
   "Chargement…": "Loading…",
   "Chargement du budget…": "Loading the budget…",
   "Réessayer": "Try again",
+  "Total : {amt}": "Total: {amt}",
+  "Évolution du total épargne, fin de mois": "Total savings over time, month end",
+  "Évolution de toute l'épargne (fin de mois)": "All savings over time (month end)",
   "Masquer les cartes non importées": "Hide cards not imported",
   "Afficher les cartes non importées ({n})": "Show cards not imported ({n})",
   "Cliquer pour basculer entre « épargne » et « virement interne »": "Click to switch between “savings” and “internal transfer”",
@@ -2169,6 +2172,31 @@ function SavingsBalanceChart({ data }) {
     return () => chartRef.current && chartRef.current.destroy();
   }, [data, LANG, themeV]);
   return <canvas ref={canvasRef} height="80"></canvas>;
+}
+
+// Total of every savings account at the end of each month; the hover shows each account's part.
+function SavingsTotalChart({ data }) {
+  const canvasRef = useRef(null); const chartRef = useRef(null);
+  const themeV = useThemeVersion();
+  useEffect(() => {
+    Chart.defaults.color = cssVar("--ink-soft"); Chart.defaults.borderColor = cssVar("--rule"); Chart.defaults.font.family = "Geist, system-ui, -apple-system, Segoe UI, sans-serif";
+    if (chartRef.current) chartRef.current.destroy();
+    const blue = cssVar("--blue");
+    chartRef.current = new Chart(canvasRef.current, {
+      type: "line",
+      data: { labels: data.map((d) => d.label), datasets: [{ label: t("Total épargne"), data: data.map((d) => Math.round(d.total * 100) / 100),
+        borderColor: blue, backgroundColor: currentTheme() === "dark" ? "rgba(96,165,250,0.15)" : "rgba(59,130,246,0.12)", fill: true, tension: 0.25,
+        pointRadius: data.length > 18 ? 0 : 4, pointHoverRadius: 5, pointBackgroundColor: blue, borderWidth: 2 }] },
+      options: { responsive: true, maintainAspectRatio: false, interaction: { mode: "index", intersect: false },
+        plugins: { legend: { display: false }, tooltip: { callbacks: {
+          label: (c) => t("Total : {amt}", { amt: fmt(Math.round(c.parsed.y)) }),
+          afterBody: (items) => { const d = data[items[0].dataIndex]; return d ? d.parts.filter((x) => Math.abs(x.v) >= 0.5).sort((a, b) => b.v - a.v).map((x) => x.name + " : " + fmt(Math.round(x.v))) : []; },
+        } } },
+        scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 8 } }, y: { beginAtZero: true, ticks: { callback: (v) => fmt(v), maxTicksLimit: 5 } } } },
+    });
+    return () => chartRef.current && chartRef.current.destroy();
+  }, [JSON.stringify(data), LANG, themeV]);
+  return <div style={{ position: "relative", height: 240 }}><canvas ref={canvasRef} role="img" aria-label={t("Évolution du total épargne, fin de mois")}></canvas></div>;
 }
 
 // What's left of the day-to-day budget, day by day: actual (up to today) against a steady pace.
@@ -3921,6 +3949,22 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
     return { key, acc, rows, fromBank, last: withBal[withBal.length - 1], first: withBal[0] };
   });
   const savingsTotal = savingsList.reduce((t, a) => t + (a.last ? Number(a.last.balance) || 0 : 0), 0);
+  // Month-end total of all the accounts: each account keeps its last known balance until the next one
+  // (0 before its first), so the last month equals the total above.
+  const savingsHistory = (() => {
+    const per = savingsList.map((a) => ({ name: a.acc.label, map: new Map(a.rows.filter((r) => r.balance !== null && r.key).map((r) => [r.key, Number(r.balance) || 0])) }));
+    const keys = [...new Set(per.flatMap((x) => [...x.map.keys()]))].sort();
+    if (keys.length < 2) return [];
+    const all = [];
+    let [y, m] = keys[0].split("-").map(Number);
+    const [y1, m1] = keys[keys.length - 1].split("-").map(Number);
+    while (y < y1 || (y === y1 && m <= m1)) { all.push(y + "-" + String(m).padStart(2, "0")); m === 12 ? (y++, m = 1) : m++; }
+    const last = per.map(() => 0);
+    return all.map((k) => {
+      const parts = per.map((x, i) => { if (x.map.has(k)) last[i] = x.map.get(k); return { name: x.name, v: last[i] }; });
+      return { key: k, label: monthKeyLabel(k), total: parts.reduce((t, x) => t + x.v, 0), parts };
+    });
+  })();
   const accIdx = Math.max(0, savingsList.findIndex((a) => a.key === selectedAccount));
   // Home card: change of the account with the most recent balance, and its sparkline.
   const homeSavAcc = [...savingsList].filter((a) => a.last).sort((x, y) => (y.last.key > x.last.key ? 1 : -1))[0];
@@ -4504,6 +4548,12 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
           <span className="sav-total-label">{t("Total épargne")}</span>
           <span className="sav-total-amt">{fmt(savingsTotal)}</span>
         </div>
+        {savingsHistory.length > 1 && (
+          <div className="panel" style={{ padding: "16px 20px 12px" }}>
+            <div style={{ fontSize: 13, fontWeight: 600, color: "var(--ink-soft)", marginBottom: 8 }}>{t("Évolution de toute l'épargne (fin de mois)")}</div>
+            <SavingsTotalChart data={savingsHistory} />
+          </div>
+        )}
         <input ref={savingsInputRef} type="file" accept=".csv,.txt,.tsv,.pdf,text/csv,text/plain,application/pdf" onChange={handleSavingsFile} style={{ display: "none" }} />
         <div className="month-bar">
           <div className="acc-pills" role="tablist" aria-label={t("Comptes d'épargne")}>
