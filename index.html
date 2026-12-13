@@ -96,7 +96,7 @@
   .term-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 6px; }
   .term-stats > div { display: flex; flex-direction: column; gap: 4px; }
   @media (max-width: 720px) { .acc-form-body, .acc-kind, .term-stats { grid-template-columns: 1fr; } .acc-form-body { padding: 14px 16px; } }
-  .move-select { font-family: var(--font-body); font-size: 12px; color: var(--gold); background: transparent; border: 1px solid var(--rule); border-radius: 999px; padding: 3px 8px; cursor: pointer; }
+  .move-select { font-family: var(--font-body); font-size: 13px; font-weight: 600; color: var(--gold); background: var(--paper); border: 1.5px solid var(--gold); border-radius: 999px; padding: 6px 12px; cursor: pointer; }
   .total-split { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--ink-soft); }
   .total-split strong { color: var(--ink); font-family: var(--font-mono); }
   .lang-switch { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--rule); border-radius: 999px; background: var(--paper); flex: 0 0 auto; }
@@ -599,6 +599,10 @@
   .tx-grid .tx-line { display: block; padding: 0; width: 100%; }
   .tx-grid .tx-name { display: block; font-size: 14px; font-weight: 500; }
   .tx-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 3px; font-size: 12px; color: var(--ink-soft); }
+  .sav-total { max-width: 1080px; margin: 0 auto 18px; display: flex; flex-direction: column; gap: 2px; }
+  .sav-total-label { font-size: 13px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-soft); }
+  .sav-total-amt { font-family: var(--font-mono); font-size: 44px; font-weight: 600; line-height: 1.1; color: var(--ink); }
+  @media (max-width: 600px) { .sav-total-amt { font-size: 34px; } }
   .tx-badge { display: inline-flex; align-items: center; padding: 1px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; border: none; font-family: inherit; }
   .tx-badge.bad { background: var(--red-soft); color: var(--red-ink); }
   .tx-badge.warn { background: var(--amber-soft); color: var(--amber); }
@@ -715,6 +719,8 @@ const EN = {
   "Chargement…": "Loading…",
   "Chargement du budget…": "Loading the budget…",
   "Réessayer": "Try again",
+  "Masquer les cartes non importées": "Hide cards not imported",
+  "Afficher les cartes non importées ({n})": "Show cards not imported ({n})",
   "Cliquer pour basculer entre « épargne » et « virement interne »": "Click to switch between “savings” and “internal transfer”",
   "Épargne commune": "Common savings",
   "Épargne · comptée dans le Foyer": "Savings · counted in the household",
@@ -2496,7 +2502,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
       if (error || !data || !data.data || typeof data.data !== "object") { setLoadFailed(true); return; }
       const doc = data.data;
       doc.months = doc.months || []; doc.categories = doc.categories || [];
-      docExtras.current = doc.ownerName ? { ownerName: doc.ownerName } : {};
+      docExtras.current = Object.fromEntries(["ownerName", "spaceName"].filter((k) => doc[k]).map((k) => [k, doc[k]]));
       // Drop data left behind by month tabs that no longer exist (tabs deleted
       // before deletion also removed their data), so it can't resurface or
       // interfere with imports. It's removed from storage on the next save.
@@ -4494,6 +4500,10 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
       })()}
 
       {view === "epargne" && (<React.Fragment>
+        <div className="sav-total">
+          <span className="sav-total-label">{t("Total épargne")}</span>
+          <span className="sav-total-amt">{fmt(savingsTotal)}</span>
+        </div>
         <input ref={savingsInputRef} type="file" accept=".csv,.txt,.tsv,.pdf,text/csv,text/plain,application/pdf" onChange={handleSavingsFile} style={{ display: "none" }} />
         <div className="month-bar">
           <div className="acc-pills" role="tablist" aria-label={t("Comptes d'épargne")}>
@@ -4504,8 +4514,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
             ))}
             <button className="acc-pill" style={{ borderStyle: "dashed", fontWeight: 500 }} onClick={addSavingsAccount}>{t("+ Compte")}</button>
           </div>
-          <span style={{ marginLeft: "auto", fontSize: 14, color: "var(--ink-soft)" }}>{t("Total épargne")} <strong style={{ fontFamily: "var(--font-mono)", color: "var(--ink)" }}>{fmt(savingsTotal)}</strong></span>
-          <button className="month-action primary" onClick={() => savingsInputRef.current && savingsInputRef.current.click()} title={t("Importer le relevé PDF (LCL) ou l'export CSV d'un compte d'épargne : les opérations et le solde sont lus automatiquement")}>{t("↑ Importer un relevé (PDF ou CSV)")}</button>
+          <button className="month-action primary" style={{ marginLeft: "auto" }} onClick={() => savingsInputRef.current && savingsInputRef.current.click()} title={t("Importer le relevé PDF (LCL) ou l'export CSV d'un compte d'épargne : les opérations et le solde sont lus automatiquement")}>{t("↑ Importer un relevé (PDF ou CSV)")}</button>
         </div>
 
         {accForm && (() => {
@@ -5394,6 +5403,7 @@ const MAIN_BANKS = ["Boursorama Banque", "LCL"];
 function BanksPanel({ household, members, notice, onSynced }) {
   const [links, setLinks] = useState(null);
   const [accounts, setAccounts] = useState([]);
+  const [showCards, setShowCards] = useState(false);
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState(notice || null);
   const [banks, setBanks] = useState(null);
@@ -5468,6 +5478,9 @@ function BanksPanel({ household, members, notice, onSynced }) {
   const shown = links.filter((l) => l.status === "active" || l.status === "expired");
   const shownIds = new Set(shown.map((l) => l.id));
   const orphans = accounts.filter((a) => !a.link_id || !shownIds.has(a.link_id));
+  // Cards (no IBAN) that aren't imported are hidden: their spending is already on the current account.
+  const hiddenCard = (a) => !a.iban_tail && (a.target || "none") === "none" && !showCards;
+  const cardCount = accounts.filter((a) => !a.iban_tail && (a.target || "none") === "none").length;
   const accRow = (a, linked) => {
     const value = a.target === "household" ? "household" : a.target === "member" && a.target_user_id ? a.target_user_id : "none";
     return (
@@ -5479,7 +5492,7 @@ function BanksPanel({ household, members, notice, onSynced }) {
         <label className="bank-meta" style={{ display: "grid", gap: 4 }}>{t("Va dans")}
           <select value={value} onChange={(e) => setTarget(a, e.target.value)}>
             <option value="none">{t("— Ne pas importer —")}</option>
-            <option value="household">{t("Foyer")}</option>
+            <option value="household">{household.spaceName || t("Foyer")}</option>
             {members.map((m) => <option key={m.userId} value={m.userId}>{t("Perso · {name}", { name: m.name })}</option>)}
           </select>
         </label>
@@ -5520,15 +5533,20 @@ function BanksPanel({ household, members, notice, onSynced }) {
                     <button type="button" className="tx-btn danger" disabled={!!busy} onClick={() => unlink(l)}>{t("Déconnecter")}</button>
                   </div>
                 </div>
-                {accounts.filter((a) => a.link_id === l.id).map((a) => accRow(a, !expired))}
+                {accounts.filter((a) => a.link_id === l.id && !hiddenCard(a)).map((a) => accRow(a, !expired))}
               </div>
             );
           })}
-          {orphans.length > 0 && (
+          {orphans.some((a) => !hiddenCard(a)) && (
             <div className="bank-link">
               <div className="bank-link-name">{t("Comptes sans connexion active")}</div>
-              {orphans.map((a) => accRow(a, false))}
+              {orphans.filter((a) => !hiddenCard(a)).map((a) => accRow(a, false))}
             </div>
+          )}
+          {cardCount > 0 && (
+            <button type="button" className="tx-btn" style={{ alignSelf: "flex-start" }} onClick={() => setShowCards((v) => !v)}>
+              {showCards ? t("Masquer les cartes non importées") : t("Afficher les cartes non importées ({n})", { n: cardCount })}
+            </button>
           )}
         </div>
       </div>
@@ -5586,6 +5604,12 @@ function Workspace({ household, session, onLogout, onRename, lang, onLang }) {
       setBankReturn(null);
     })();
   }, []);
+  // The household budget's tab name ("Foyer" unless renamed), kept in its budget document.
+  const [spaceName, setSpaceName] = useState("");
+  useEffect(() => {
+    sb.from("household_budget").select("name:data->>spaceName").eq("household_id", household.id).maybeSingle()
+      .then(({ data }) => setSpaceName((data && data.name) || ""));
+  }, [household.id]);
   useEffect(() => {
     (async () => {
       const { data } = await sb.from("member_budget").select("user_id, data->ownerName").eq("household_id", household.id);
@@ -5607,7 +5631,7 @@ function Workspace({ household, session, onLogout, onRename, lang, onLang }) {
   const current = space === "total" ? "total" : member ? space : "household";
   const spaceBar = (
     <div className="space-bar" role="tablist" aria-label={t("Budgets")}>
-      <button role="tab" aria-selected={current === "household"} className={current === "household" ? "active" : ""} onClick={() => setSpace("household")}>{t("Foyer")}</button>
+      <button role="tab" aria-selected={current === "household"} className={current === "household" ? "active" : ""} onClick={() => setSpace("household")}>{spaceName || t("Foyer")}</button>
       {members.map((m) => (
         <button key={m.userId} role="tab" aria-selected={current === m.userId} className={current === m.userId ? "active" : ""} onClick={() => setSpace(m.userId)}>
           <span className="sp-pre">{t("Perso ·")} </span>{m.name}
@@ -5616,14 +5640,15 @@ function Workspace({ household, session, onLogout, onRename, lang, onLang }) {
       <button role="tab" aria-selected={current === "total"} className={current === "total" ? "active" : ""} onClick={() => setSpace("total")}>{t("Total")}</button>
     </div>
   );
-  if (current === "total") return <TotalView household={household} members={members} spaceBar={spaceBar} onLogout={onLogout} lang={lang} onLang={onLang} />;
+  const hh = { ...household, spaceName: spaceName || t("Foyer") };
+  if (current === "total") return <TotalView household={hh} members={members} spaceBar={spaceBar} onLogout={onLogout} lang={lang} onLang={onLang} />;
   const spaceObj = member ? { kind: "member", userId: member.userId, name: member.name } : { kind: "household" };
   // Names that identify the household's own accounts in bank labels (first names, and my e-mail's words).
   const nameWords = [...new Set([...members.map((m) => normText(m.name)), ...normText(String(session.user.email || "").split("@")[0]).split(" ")])].filter((w) => w.length >= 3 && w !== "moi");
   // Where a savings account can be moved: the household budget and every personal budget, except this one.
-  const moveTargets = [{ kind: "household", key: "household", name: t("Foyer") }, ...members.map((m) => ({ kind: "member", key: m.userId, userId: m.userId, name: t("Perso · {name}", { name: m.name }) }))]
+  const moveTargets = [{ kind: "household", key: "household", name: hh.spaceName }, ...members.map((m) => ({ kind: "member", key: m.userId, userId: m.userId, name: t("Perso · {name}", { name: m.name }) }))]
     .filter((x) => x.key !== current);
-  return <BudgetTracker key={current} household={household} onLogout={onLogout} onRename={onRename} lang={lang} onLang={onLang} space={spaceObj} spaceBar={spaceBar} nameWords={nameWords} moveTargets={moveTargets} members={members} bankNotice={bankNotice} />;
+  return <BudgetTracker key={current} household={hh} onLogout={onLogout} onRename={onRename} lang={lang} onLang={onLang} space={spaceObj} spaceBar={spaceBar} nameWords={nameWords} moveTargets={moveTargets} members={members} bankNotice={bankNotice} />;
 }
 
 // ---------- Total: household + every member's personal budget ----------
@@ -5638,7 +5663,7 @@ function TotalView({ household, members, spaceBar, onLogout, lang, onLang }) {
         sb.from("member_budget").select("user_id, data").eq("household_id", household.id),
         sb.from("bank_accounts").select("name, target, target_user_id").eq("household_id", household.id),
       ]);
-      const list = [{ key: "household", name: t("Foyer"), doc: (hh && hh.data) || {} }];
+      const list = [{ key: "household", name: household.spaceName || t("Foyer"), doc: (hh && hh.data) || {} }];
       for (const m of members) {
         const row = (mb || []).find((r) => r.user_id === m.userId);
         // Names on the bank accounts feeding this member's budget, to recognise their transfers.
