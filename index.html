@@ -714,6 +714,19 @@ const EN = {
   "Chargement…": "Loading…",
   "Chargement du budget…": "Loading the budget…",
   "Réessayer": "Try again",
+  "revenus": "income",
+  "dépenses": "spending",
+  "Où est cet argent": "Where that money is",
+  "placé sur les livrets": "put on savings accounts",
+  "+ {x} d'intérêts": "+ {x} interest",
+  "resté sur les comptes courants": "left on current accounts",
+  "Importez les relevés de vos livrets (page Épargne) pour voir où va l'argent.": "Import your savings accounts' statements (Savings page) to see where the money goes.",
+  "Relevé de {m} manquant : {acc}": "{m} statement missing: {acc}",
+  "Par budget": "By budget",
+  "Placé": "Placed",
+  "Resté": "Left",
+  "Relevé manquant": "Statement missing",
+  "Épargné = revenus (salaires et autres rentrées) − dépenses, sur tous les budgets. Les mouvements entre vos comptes (virements internes, épargne, versements d'un membre sur le compte joint) ne comptent pas. « Placé » vient des relevés de livrets importés ; * = relevé manquant pour ce mois.": "Saved = income (salaries and other money in) − spending, over every budget. Money moved between your accounts (internal transfers, savings, a member's payments into the joint account) doesn't count. \"Placed\" comes from the imported savings statements; * = statement missing for that month.",
   "Créez un onglet par voyage (ex : « Espagne », du 12 au 26 octobre) avec « + Vacances ». Il reprend tout seul les dépenses de vos comptes bancaires entre ces dates (comptes joints et perso), qui restent aussi dans leurs mois. Ajoutez-y les dépenses en espèces. Vous y voyez le total, par catégorie et par jour.": "Create one tab per trip (e.g. \"Spain\", 12 to 26 October) with \"+ Vacation\". It picks up your bank accounts' spending between those dates by itself (joint and personal accounts), which also stays in its months. Add cash spending there. You see the total, by category and per day.",
   "+ Dépense en espèces": "+ Cash expense",
   "Les dépenses bancaires entre ces dates sont reprises automatiquement.": "Bank spending between these dates is picked up automatically.",
@@ -1933,28 +1946,91 @@ function latestSavingsBalance(acc) {
   const withBal = es.filter((e) => typeof e.balance === "number");
   return withBal.length ? withBal[withBal.length - 1].balance : es.reduce((t, e) => t + e.amount, 0);
 }
-// Per "YYYY-MM": spending (transfers to the household excluded) and money saved; plus total savings balance.
-function summarizeBudgetDoc(doc) {
-  const cats = doc.categories || [];
-  const sp = specialCategories(cats);
-  const notSpending = new Set([sp.salaire, sp.epargne, sp.otherIncome, sp.transfer].filter(Boolean).map((c) => c.id));
-  const known = new Set(cats.map((c) => c.id));
-  const months = {};
-  for (const m of doc.months || []) {
-    const key = monthSortKey(m);
-    if (!key) continue;
-    let spent = 0, saved = Number((doc.savings || {})[m.id]) || 0;
-    for (const tx of (doc.transactions || {})[m.id] || []) {
-      const a = Number(tx.amount) || 0;
-      if (!known.has(tx.categoryId)) { if (a > 0) spent += a; continue; }
-      if (sp.epargne && tx.categoryId === sp.epargne.id) saved += a;
-      else if (!notSpending.has(tx.categoryId)) spent += a;
+// ---------- Household total: money saved = income − spending ----------
+// Over every budget (household + each member), per "YYYY-MM": income (salary and other
+// income categories, plus income typed by hand) minus spending. Money moved between your own
+// accounts counts as neither: internal transfers, savings transfers, and — in the household
+// budget — what a member with their own budget puts on the joint account (their salary is
+// already counted in their budget). A member without bank lines of their own has only their
+// transfers to the joint account as a trace of their income: those count.
+// Savings statements (Épargne page) don't change this figure; they tell where the money went:
+// net deposits on the savings accounts (interest apart), the rest stayed on current accounts.
+function summarizeTotal(list, members) {
+  const keyOfDay = (day) => { const d = new Date(day * 86400000); return d.getUTCFullYear() + "-" + String(d.getUTCMonth() + 1).padStart(2, "0"); };
+  const hasOwnLines = (doc) => Object.values(doc.transactions || {}).some((l) => (l || []).length > 0);
+  const ownerWords = list.filter((d) => d.key !== "household" && hasOwnLines(d.doc))
+    .flatMap((d) => normText(d.name).split(" ")).filter((w) => w.length >= 3);
+  // Money leaving a personal budget to another of your accounts, to recognise it arriving on the joint account.
+  const sent = [];
+  for (const d of list) {
+    if (d.key === "household") continue;
+    const sp = specialCategories(d.doc.categories || []);
+    for (const txs of Object.values(d.doc.transactions || {})) for (const tx of txs || []) {
+      const a = Number(tx.amount) || 0, day = dateToDayNumber(tx.date);
+      if (a > 0 && day !== null && sp.transfer && tx.categoryId === sp.transfer.id) sent.push({ a, day, used: false });
     }
-    const e = (months[key] = months[key] || { spent: 0, saved: 0 });
-    e.spent += spent; e.saved += saved;
   }
-  const savingsBalance = Object.values(doc.savingsAccounts || {}).reduce((t, a) => t + latestSavingsBalance(a), 0);
-  return { months, savingsBalance };
+  const fromMember = (tx) => {
+    const l = normText(tx.label);
+    if (ownerWords.some((w) => hasWord(l, w))) return true;
+    const a = -(Number(tx.amount) || 0), day = dateToDayNumber(tx.date);
+    const hit = day !== null && sent.find((x) => !x.used && Math.abs(x.a - a) < 0.005 && Math.abs(x.day - day) <= 2);
+    if (hit) hit.used = true;
+    return !!hit;
+  };
+  const months = {};
+  const row = (k) => (months[k] = months[k] || { income: 0, spent: 0, placed: 0, interest: 0, by: {} });
+  const by = (k, name) => (row(k).by[name] = row(k).by[name] || { income: 0, spent: 0 });
+  const accounts = [];
+  for (const d of list) {
+    const doc = d.doc, cats = doc.categories || [];
+    const sp = specialCategories(cats);
+    const known = new Set(cats.map((c) => c.id));
+    const incomeIds = new Set([sp.salaire, sp.otherIncome].filter(Boolean).map((c) => c.id));
+    const neutralIds = new Set([sp.epargne, sp.transfer].filter(Boolean).map((c) => c.id));
+    for (const m of doc.months || []) {
+      const k = monthSortKey(m);
+      if (!k) continue;
+      const r = row(k), b = by(k, d.name);
+      r.budget = true;
+      const typed = ((doc.income || {})[m.id] || []).reduce((t2, l) => t2 + (Number(l.amount) || 0), 0);
+      r.income += typed; b.income += typed;
+      for (const tx of (doc.transactions || {})[m.id] || []) {
+        const a = Number(tx.amount) || 0;
+        if (!a || neutralIds.has(tx.categoryId)) continue;
+        if (incomeIds.has(tx.categoryId)) {
+          if (d.key === "household" && fromMember(tx)) continue;
+          r.income -= a; b.income -= a;
+        } else if (known.has(tx.categoryId) || a > 0) { r.spent += a; b.spent += a; } // money received without a category isn't counted
+      }
+    }
+    for (const [key, acc] of Object.entries(doc.savingsAccounts || {})) {
+      const info = { name: acc.label || key, owner: d.name, last: null, balance: latestSavingsBalance(acc) };
+      accounts.push(info);
+      if (acc.kind === "term") {
+        const ti = termInfo(acc);
+        if (!isNaN(ti.start)) { row(keyOfDay(ti.start)).placed += ti.capital; info.last = "9999-12"; }
+        continue;
+      }
+      if (acc.manual) {
+        const ks = Object.keys(acc.balances || {}).filter((k) => acc.balances[k] !== "" && !isNaN(Number(acc.balances[k]))).sort();
+        for (let i = 1; i < ks.length; i++) row(ks[i]).placed += Number(acc.balances[ks[i]]) - Number(acc.balances[ks[i - 1]]);
+        info.last = ks[ks.length - 1] || null;
+        continue;
+      }
+      for (const e of acc.entries || []) {
+        const day = dateToDayNumber(e.date);
+        if (day === null) continue;
+        const k = keyOfDay(day), a = Number(e.amount) || 0;
+        if (a > 0 && /int[ée]r[êe]ts?/i.test(e.label || "")) row(k).interest += a; else row(k).placed += a;
+        if (!info.last || k > info.last) info.last = k;
+      }
+    }
+  }
+  for (const r of Object.values(months)) r.saved = r.income - r.spent;
+  // Accounts whose statements stop before the month: the split is incomplete there.
+  const missing = (k) => accounts.filter((a) => !a.last || a.last < k);
+  return { months, accounts, missing };
 }
 // "mariam.k.hotait@gmail.com" -> "Mariam"
 function nameFromEmail(email) {
@@ -5395,7 +5471,7 @@ function Workspace({ household, session, onLogout, onRename, lang, onLang }) {
 // Spending of all budgets added up (transfers to the household are not spending),
 // money saved each month, and the total of all savings accounts.
 function TotalView({ household, members, spaceBar, onLogout, lang, onLang }) {
-  const [docs, setDocs] = useState(null);
+  const [tot, setTot] = useState(null);
   useEffect(() => {
     (async () => {
       const [{ data: hh }, { data: mb }] = await Promise.all([
@@ -5405,18 +5481,17 @@ function TotalView({ household, members, spaceBar, onLogout, lang, onLang }) {
       const list = [{ key: "household", name: t("Foyer"), doc: (hh && hh.data) || {} }];
       for (const m of members) {
         const row = (mb || []).find((r) => r.user_id === m.userId);
-        if (row) list.push({ key: m.userId, name: m.name, doc: row.data });
+        if (row) list.push({ key: m.userId, name: m.name, doc: row.data || {} });
       }
-      setDocs(list.map((d) => ({ ...d, sum: summarizeBudgetDoc(d.doc) })));
+      setTot({ list, ...summarizeTotal(list, members) });
     })();
   }, [household.id]);
   const now = new Date();
   const nowKey = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0");
-  const keys = docs ? [...new Set(docs.flatMap((d) => Object.keys(d.sum.months)))].filter((k) => k <= nowKey).sort().reverse() : [];
+  const keys = tot ? Object.keys(tot.months).filter((k) => k <= nowKey && tot.months[k].budget).sort().reverse() : [];
   const [sel, setSel] = useState(null);
   const month = sel && keys.includes(sel) ? sel : keys[0];
   const keyLabel = (k) => { const [y, mo] = k.split("-").map(Number); return monthName(mo - 1) + " " + y; };
-  const val = (d, k, f) => (d.sum.months[k] ? d.sum.months[k][f] : 0);
   const header = (
     <header className="appbar">
       <div className="appbar-inner">
@@ -5433,9 +5508,11 @@ function TotalView({ household, members, spaceBar, onLogout, lang, onLang }) {
       {spaceBar}
     </header>
   );
-  if (!docs) return <div className="ledger">{header}<div style={{ padding: 40 }}>{t("Chargement…")}</div></div>;
-  const total = (k, f) => docs.reduce((t2, d) => t2 + val(d, k, f), 0);
-  const savingsTotal = docs.reduce((t2, d) => t2 + d.sum.savingsBalance, 0);
+  if (!tot) return <div className="ledger">{header}<div style={{ padding: 40 }}>{t("Chargement…")}</div></div>;
+  const r = month ? tot.months[month] : null;
+  const names = tot.list.map((d) => d.name);
+  const missing = month ? tot.missing(month) : [];
+  const leftOnCurrent = r ? r.saved - r.placed : 0;
   return (
     <div className="ledger">
       {header}
@@ -5449,19 +5526,26 @@ function TotalView({ household, members, spaceBar, onLogout, lang, onLang }) {
         </div>
         <section className="hero total-hero" aria-label={t("Résumé de {m}", { m: keyLabel(month) })}>
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            <span className="hero-kicker">{t("Dépenses totales")}</span>
-            <span className="hero-big">{fmt(Math.round(total(month, "spent")))}</span>
-            <span className="total-split">{docs.map((d) => <span key={d.key}>{d.name} <strong>{fmt(Math.round(val(d, month, "spent")))}</strong></span>)}</span>
+            <span className="hero-kicker">{t("Épargné ce mois")}</span>
+            <span className="hero-big" style={{ color: r.saved < 0 ? "var(--red)" : undefined }}>{fmt(Math.round(r.saved))}</span>
+            <span className="total-split"><span>{t("revenus")} <strong>{fmt(Math.round(r.income))}</strong></span><span>− {t("dépenses")} <strong>{fmt(Math.round(r.spent))}</strong></span></span>
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            <span className="hero-label">{t("Épargné ce mois")}</span>
-            <span className="hero-num">{fmt(Math.round(total(month, "saved")))}</span>
-            <span className="total-split">{docs.map((d) => <span key={d.key}>{d.name} <strong>{fmt(Math.round(val(d, month, "saved")))}</strong></span>)}</span>
+            <span className="hero-label">{t("Où est cet argent")}</span>
+            <span className="total-split" style={{ flexDirection: "column", gap: 4 }}>
+              <span>{t("placé sur les livrets")} <strong>{fmt(Math.round(r.placed))}</strong>{r.interest > 0.004 ? <span> ({t("+ {x} d'intérêts", { x: fmt(Math.round(r.interest)) })})</span> : null}</span>
+              <span>{t("resté sur les comptes courants")} <strong>{fmt(Math.round(leftOnCurrent))}</strong></span>
+              {tot.accounts.length > 0 && <span>{t("Épargne totale (tous les comptes)")} <strong>{fmt(Math.round(tot.accounts.reduce((x, a) => x + a.balance, 0)))}</strong></span>}
+            </span>
+            {tot.accounts.length === 0
+              ? <span className="import-hint">{t("Importez les relevés de vos livrets (page Épargne) pour voir où va l'argent.")}</span>
+              : missing.length > 0 && <span className="import-hint" style={{ color: "var(--amber)" }}>{t("Relevé de {m} manquant : {acc}", { m: keyLabel(month), acc: missing.map((a) => a.name + " (" + a.owner + ")").join(", ") })}</span>}
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            <span className="hero-label">{t("Épargne totale (tous les comptes)")}</span>
-            <span className="hero-num">{fmt(Math.round(savingsTotal))}</span>
-            <span className="total-split">{docs.map((d) => <span key={d.key}>{d.name} <strong>{fmt(Math.round(d.sum.savingsBalance))}</strong></span>)}</span>
+            <span className="hero-label">{t("Par budget")}</span>
+            <span className="total-split" style={{ flexDirection: "column", gap: 4 }}>
+              {names.map((n) => { const b = r.by[n] || { income: 0, spent: 0 }; return <span key={n}>{n} : {t("revenus")} <strong>{fmt(Math.round(b.income))}</strong> · {t("dépenses")} <strong>{fmt(Math.round(b.spent))}</strong></span>; })}
+            </span>
           </div>
         </section>
         <div className="panel">
@@ -5469,21 +5553,23 @@ function TotalView({ household, members, spaceBar, onLogout, lang, onLang }) {
           <div style={{ overflowX: "auto", padding: "8px 16px 12px" }}>
             <table style={{ width: "100%" }}>
               <thead>
-                <tr><th>{t("Mois")}</th>{docs.map((d) => <th key={d.key} className="num">{d.name}</th>)}<th className="num">{t("Dépenses totales")}</th><th className="num">{t("Épargné")}</th></tr>
+                <tr><th>{t("Mois")}</th><th className="num">{t("Revenus")}</th><th className="num">{t("Dépenses")}</th><th className="num">{t("Épargné")}</th><th className="num">{t("Placé")}</th><th className="num">{t("Resté")}</th></tr>
               </thead>
               <tbody>
-                {keys.map((k) => (
+                {keys.map((k) => { const x = tot.months[k]; const inc = tot.missing(k).length > 0; return (
                   <tr key={k} style={k === month ? { background: "var(--paper-alt)" } : undefined}>
                     <td><button className="om-month" style={{ fontWeight: k === month ? 700 : 400 }} onClick={() => setSel(k)}>{keyLabel(k)}</button></td>
-                    {docs.map((d) => <td key={d.key} className="num">{fmt(Math.round(val(d, k, "spent")))}</td>)}
-                    <td className="num"><strong>{fmt(Math.round(total(k, "spent")))}</strong></td>
-                    <td className="num" style={{ color: "var(--gold)" }}>{fmt(Math.round(total(k, "saved")))}</td>
+                    <td className="num">{fmt(Math.round(x.income))}</td>
+                    <td className="num">{fmt(Math.round(x.spent))}</td>
+                    <td className="num" style={{ color: x.saved < 0 ? "var(--red)" : "var(--gold)" }}><strong>{fmt(Math.round(x.saved))}</strong></td>
+                    <td className="num" title={inc ? t("Relevé manquant") : undefined}>{fmt(Math.round(x.placed))}{inc ? " *" : ""}</td>
+                    <td className="num" title={inc ? t("Relevé manquant") : undefined}>{fmt(Math.round(x.saved - x.placed))}{inc ? " *" : ""}</td>
                   </tr>
-                ))}
+                ); })}
               </tbody>
             </table>
           </div>
-          <div className="import-hint" style={{ padding: "0 16px 12px" }}>{t("Les « Virements internes » (entre vos comptes) ne sont pas comptés comme dépenses, pour ne pas compter deux fois le même argent.")}</div>
+          <div className="import-hint" style={{ padding: "0 16px 12px" }}>{t("Épargné = revenus (salaires et autres rentrées) − dépenses, sur tous les budgets. Les mouvements entre vos comptes (virements internes, épargne, versements d'un membre sur le compte joint) ne comptent pas. « Placé » vient des relevés de livrets importés ; * = relevé manquant pour ce mois.")}</div>
         </div>
       </React.Fragment>)}
     </div>
