@@ -87,3 +87,10 @@ select cron.schedule('bank-sync-nightly', '17 3 * * *', $$select net.http_post(
   url := 'https://qixfytwxesdrzoecpjga.supabase.co/functions/v1/bank',
   headers := jsonb_build_object('Content-Type','application/json','x-cron-token',(select token from public.bank_cron)),
   body := '{"action":"sync_all"}'::jsonb, timeout_milliseconds := 120000)$$);
+
+-- Who is on the other side of each bank line (name and IBAN), when the bank sends it.
+-- Used to recognise transfers between the household's own accounts and savings accounts.
+alter table public.bank_transactions add column if not exists counterparty_name text;
+alter table public.bank_transactions add column if not exists counterparty_iban text;
+-- Accounts synced before these columns existed re-read their history once to fill them.
+alter table public.bank_accounts add column if not exists details_backfilled boolean not null default false;
