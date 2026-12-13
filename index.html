@@ -751,6 +751,7 @@ const EN = {
   "Chargement…": "Loading…",
   "Chargement du budget…": "Loading the budget…",
   "Réessayer": "Try again",
+  "Changer de catégorie": "Change category",
   "Hébergement": "Accommodation",
   "Transport (avion, train)": "Transport (plane, train)",
   "Location voiture": "Car rental",
@@ -4721,6 +4722,16 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
                 <option value="__new__">{t("+ Nouvelle…")}</option>
               </select>
             );
+            // Taking a line out of "Vacances" also drops its trip and sub-category.
+            const pickCat = (list, v) => {
+              if (!v || v === vacCat.id) return;
+              setVacFields(refs(list), { categoryId: v, categorySource: "manual", tripId: undefined, tripSub: undefined }); setRecapSel({});
+            };
+            const catSelect = (onPick, label) => (
+              <select className="tx-select" aria-label={label} value={vacCat.id} onChange={(e) => onPick(e.target.value)}>
+                {categories.map((c) => (<option key={c.id} value={c.id}>{c.id === vacCat.id ? c.name : "→ " + c.name}</option>))}
+              </select>
+            );
             const chip = (value, label, n) => (
               <button type="button" className={"tx-filter" + (recapFilter === value ? " active" : "")} onClick={() => { setRecapFilter(recapFilter === value ? "" : value); setRecapSel({}); }}>{label}{n !== undefined ? " · " + n : ""}</button>
             );
@@ -4750,6 +4761,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
                   </label>
                   {picked.length > 0 && tripSelect("", (v) => v && pickTrip(picked, v), t("Affecter au voyage"))}
                   {picked.length > 0 && subSelect("", (v) => v && pickSub(picked, v), t("Sous-catégorie"))}
+                  {picked.length > 0 && catSelect((v) => pickCat(picked, v), t("Changer de catégorie"))}
                 </div>
                 {shown.length === 0 ? <div className="import-hint" style={{ padding: 16 }}>{t("Aucune transaction ne correspond.")}</div> : (
                   <div className="recap-list">
@@ -4764,6 +4776,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
                         <div className="recap-picks">
                           {tripSelect(r.trip || "__none__", (v) => pickTrip([r], v), t("Voyage"), r.guessed)}
                           {subSelect(r.sub, (v) => pickSub([r], v), t("Sous-catégorie"))}
+                          {catSelect((v) => pickCat([r], v), t("Changer de catégorie"))}
                         </div>
                       </div>
                     ))}
