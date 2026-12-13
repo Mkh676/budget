@@ -715,6 +715,8 @@ const EN = {
   "Chargement…": "Loading…",
   "Chargement du budget…": "Loading the budget…",
   "Réessayer": "Try again",
+  "Argent reçu dans une catégorie de dépenses (remboursement, part rendue…) : compté en revenu, il ne diminue pas les dépenses": "Money received in a spending category (refund, someone paying you back…): counted as income, it doesn't reduce spending",
+  "Remboursements et rentrées": "Refunds and money in",
   "revenus": "income",
   "dépenses": "spending",
   "Où est cet argent": "Where that money is",
@@ -2037,7 +2039,7 @@ function summarizeTotal(list, members) {
         if (incomeIds.has(tx.categoryId)) {
           if (d.key === "household" && fromMember(tx)) continue;
           r.income -= a; b.income -= a;
-        } else if (known.has(tx.categoryId)) { r.spent += a; b.spent += a; }
+        } else if (known.has(tx.categoryId)) { if (a > 0) { r.spent += a; b.spent += a; } else { r.income -= a; b.income -= a; } } // a refund is income, not less spending
         else if (a > 0 && !(operationType(tx.label) === "transfer" && fromMemberName(tx))) { r.spent += a; b.spent += a; } // money received without a category isn't counted; nor a transfer between your accounts
       }
     }
@@ -2631,6 +2633,9 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
 
   const monthTransactions = (m) => (isCycleId(m) ? cycleTx[m] || [] : transactions[m] || []);
   const categoryTotal = (m, catId) => monthTransactions(m).filter((t) => t.categoryId === catId).reduce((s, t) => s + t.amount, 0);
+  // Spending is money going out only. Money coming in under a spending category (a refund, a
+  // friend paying back) is income, not less spending: +150 received and 140 spent = 140 spent.
+  const categorySpent = (m, catId) => monthTransactions(m).filter((t) => t.categoryId === catId && Number(t.amount) > 0).reduce((s, t) => s + Number(t.amount), 0);
 
   // Transfers to and from the Livret A / LDD are recognised as they arrive (see detectSavings).
   const savingsCtx = useMemo(() => ({
@@ -2696,7 +2701,10 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
   // Épargne transactions are money moved out to savings (positive app-amount) — add as-is.
   const epargneFromTransactions = (m) => (epargneCat ? categoryTotal(m, epargneCat.id) : 0);
 
-  const monthIncome = (m) => (income[realMonth(m)] || []).reduce((s, l) => s + (Number(l.amount) || 0), 0) + salaryFromTransactions(m) + otherIncomeFromTransactions(m);
+  const receivedInSpending = (m) => monthTransactions(m)
+    .filter((t) => Number(t.amount) < 0 && expenseCategories.some((c) => c.id === t.categoryId))
+    .reduce((s, t) => s - Number(t.amount), 0);
+  const monthIncome = (m) => (income[realMonth(m)] || []).reduce((s, l) => s + (Number(l.amount) || 0), 0) + salaryFromTransactions(m) + otherIncomeFromTransactions(m) + receivedInSpending(m);
   const monthSavings = (m) => (Number(savings[realMonth(m)]) || 0) + epargneFromTransactions(m);
   const monthBudgetTotal = expenseCategories.reduce((s, c) => s + (Number(c.budget) || 0), 0);
   // Spending not (yet) in any category — no category, or one that was deleted.
@@ -2705,7 +2713,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
   const uncategorizedSpent = (m) => monthTransactions(m)
     .filter((t) => !categories.some((c) => c.id === t.categoryId) && Number(t.amount) > 0)
     .reduce((s, t) => s + Number(t.amount), 0);
-  const monthActualTotal = (m) => expenseCategories.reduce((s, c) => s + categoryTotal(m, c.id), 0) + uncategorizedSpent(m);
+  const monthActualTotal = (m) => expenseCategories.reduce((s, c) => s + categorySpent(m, c.id), 0) + uncategorizedSpent(m);
   const monthTransferred = (m) => (transferCat ? categoryTotal(m, transferCat.id) : 0);
   const monthRestant = (m) => monthIncome(m) - monthActualTotal(m) - monthSavings(m) - monthTransferred(m);
 
@@ -3683,7 +3691,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
     if (removed) return [...own, ...perso].filter((tx) => excluded.has(tx.id));
     return [...own, ...perso].filter((tx) => !excluded.has(tx.id)).concat(tripCash(trip).map((tx) => ({ ...tx, _from: "cash" })));
   };
-  const tripSpent = (trip) => tripTransactions(trip).reduce((s, tx) => s + (isSpecialCat(tx.categoryId) ? 0 : Number(tx.amount) || 0), 0);
+  const tripSpent = (trip) => tripTransactions(trip).reduce((s, tx) => s + (isSpecialCat(tx.categoryId) || !(Number(tx.amount) > 0) ? 0 : Number(tx.amount)), 0);
   const setTripExcluded = (trip, txId, out) => setTrips((ts) => ts.map((x) => (x.id === trip.id ? { ...x, excluded: out ? [...new Set([...(x.excluded || []), txId])] : (x.excluded || []).filter((k) => k !== txId) } : x)));
   const tripDays = (trip) => Math.max(1, Math.round((Date.parse(trip.end) - Date.parse(trip.start)) / 86400000) + 1);
   const fmtDay = (d) => { const x = new Date(d + "T00:00:00"); return isNaN(x) ? d : x.toLocaleDateString(LOCALE(), { day: "numeric", month: "short", year: "numeric" }); };
@@ -3814,7 +3822,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
   );
   // Category bars for the selected month: state = over (red) / reached (blue) / near (≥ 90 %) and ok (green) / none (no budget).
   const catRows = expenseCategories.map((c) => {
-    const spent = categoryTotal(viewId, c.id), budget = Number(c.budget) || 0;
+    const spent = categorySpent(viewId, c.id), budget = Number(c.budget) || 0;
     // Within 50 cents of the budget counts as exactly reached (the note would otherwise say "reste 0 €").
     const reached = budget > 0 && Math.abs(budget - spent) < 0.5;
     const state = budget <= 0 ? "none" : reached ? "reached" : spent > budget ? "over" : spent >= 0.9 * budget ? "near" : "ok";
@@ -3845,7 +3853,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
   const monthCauses = (mId) => {
     const causes = [];
     expenseCategories.forEach((c) => {
-      const spent = categoryTotal(mId, c.id), budget = Number(c.budget) || 0;
+      const spent = categorySpent(mId, c.id), budget = Number(c.budget) || 0;
       if (spent - budget >= 0.5) causes.push({ id: c.id, name: c.name, excess: spent - budget, noBudget: budget <= 0 });
     });
     const unc = uncategorizedSpent(mId);
@@ -3869,7 +3877,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
     const out = [];
     expenseCategories.forEach((c) => {
       const budget = Number(c.budget) || 0;
-      const spends = ms.map((m) => categoryTotal(m.id, c.id));
+      const spends = ms.map((m) => categorySpent(m.id, c.id));
       const avg = spends.reduce((a, b) => a + b, 0) / ms.length;
       const overIdx = spends.map((v, i) => (v - budget >= 1 ? i : -1)).filter((i) => i >= 0);
       const usedIn = spends.filter((v) => v >= 1).length;
@@ -3959,7 +3967,9 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
   // category. `sign` flips amounts so they read the same way as the total
   // (salary is stored negative = money received).
   const renderAutoDetails = (catId, sign) => {
-    const txs = monthTransactions(viewId).filter((t) => t.categoryId === catId);
+    const txs = monthTransactions(viewId).filter((t) => catId === "__received__"
+      ? Number(t.amount) < 0 && expenseCategories.some((c) => c.id === t.categoryId)
+      : t.categoryId === catId);
     return (
       <div style={{ padding: "2px 0 10px 16px", fontSize: 12, color: "var(--ink-soft)" }}>
         {txs.length === 0 ? (
@@ -3976,7 +3986,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
   };
   const confirmedFees = recurringFees.filter((f) => feeStatus(f) === "confirmed");
   const outstandingFees = recurringFees.filter((f) => feeStatus(f) !== "confirmed");
-  const confirmedTotal = confirmedFees.reduce((s, f) => s + (f.categoryId ? categoryTotal(viewId, f.categoryId) : Number(f.amount) || 0), 0);
+  const confirmedTotal = confirmedFees.reduce((s, f) => s + (f.categoryId ? categorySpent(viewId, f.categoryId) : Number(f.amount) || 0), 0);
   const outstandingTotal = outstandingFees.reduce((s, f) => s + (Number(f.amount) || 0), 0);
 
   return (
@@ -4055,7 +4065,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
         const daysLeft = todayNum < P.start ? dim : todayNum > P.end ? 0 : P.end - todayNum + 1;
         const txs = monthTransactions(viewId);
         const expenseIds = new Set(expenseCategories.map((c) => c.id));
-        const isSpend = (tx) => (expenseIds.has(tx.categoryId) || (!categories.some((c) => c.id === tx.categoryId) && Number(tx.amount) > 0));
+        const isSpend = (tx) => Number(tx.amount) > 0 && (expenseIds.has(tx.categoryId) || !categories.some((c) => c.id === tx.categoryId));
         // Day of the period (1 = its first day).
         const dayIn = (tx, start) => { const d = dateToDayNumber(tx.date); return d === null ? 1 : d - start + 1; };
         const txDay = (tx) => dayIn(tx, P.start);
@@ -4090,7 +4100,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
         const pastMonths = (inCycle ? cycles.slice(0, cycleIdx) : sortedMonths.filter((m) => { const pp = periodOf(m.id); return pp && pp.start < P.start; }))
           .filter((m) => monthActualTotal(m.id) > 0).slice(-3);
         const habitRows = pastMonths.length === 0 ? [] : [...expenseCategories.map((c) => ({ id: c.id, name: c.name })), { id: "__none__", name: t("Non catégorisé") }].map((c) => {
-          const inCat = (tx) => c.id === "__none__" ? (!categories.some((x) => x.id === tx.categoryId) && Number(tx.amount) > 0) : tx.categoryId === c.id;
+          const inCat = (tx) => Number(tx.amount) > 0 && (c.id === "__none__" ? !categories.some((x) => x.id === tx.categoryId) : tx.categoryId === c.id);
           const upTo = (list, start) => list.filter((tx) => inCat(tx) && dayIn(tx, start) <= Math.max(dayNow, 1)).reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0);
           const spent = upTo(txs, P.start);
           const habit = pastMonths.reduce((sum, m) => sum + upTo(monthTransactions(m.id), periodOf(m.id).start), 0) / pastMonths.length;
@@ -4219,9 +4229,9 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
         const budgets = (trip && trip.budgets) || {};
         // The trip's own total budget if given, otherwise the sum of its category budgets.
         const budgetTotal = Number(trip && trip.budget) > 0 ? Number(trip.budget) : Object.entries(budgets).reduce((s, [id, v]) => s + (categories.some((c) => c.id === id) ? Number(v) || 0 : 0), 0);
-        const uncategorized = list.filter((tx) => !tx.categoryId).reduce((s, tx) => s + (Number(tx.amount) || 0), 0);
+        const uncategorized = list.filter((tx) => !tx.categoryId && Number(tx.amount) > 0).reduce((s, tx) => s + Number(tx.amount), 0);
         const catRowsTrip = categories.filter((c) => !isSpecialCat(c.id)).map((c) => {
-          const cs = list.filter((tx) => tx.categoryId === c.id).reduce((s, tx) => s + (Number(tx.amount) || 0), 0);
+          const cs = list.filter((tx) => tx.categoryId === c.id && Number(tx.amount) > 0).reduce((s, tx) => s + Number(tx.amount), 0);
           const b = Number(budgets[c.id]) || 0;
           const state = b <= 0 ? "none" : cs > b + 0.005 ? "over" : cs >= b - 0.005 ? "reached" : "";
           const note = b <= 0 ? t("Pas de budget") : state === "over" ? t("Dépassé de {x}", { x: fmt(Math.round(cs - b)) }) : state === "reached" ? t("Atteint") : t("Reste {x}", { x: fmt(Math.round(b - cs)) });
@@ -4231,7 +4241,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
           if (!String(tx.categoryId).startsWith("perso:")) continue;
           let row = catRowsTrip.find((r) => r.id === tx.categoryId);
           if (!row) { row = { id: tx.categoryId, name: tx._catName + " (" + t("perso") + ")", spent: 0, budget: 0, state: "none", note: t("Pas de budget"), pct: 100, noBudget: true }; catRowsTrip.push(row); }
-          row.spent += Number(tx.amount) || 0;
+          if (Number(tx.amount) > 0) row.spent += Number(tx.amount);
         }
         const overall = budgetTotal > 0 ? (spent > budgetTotal + 0.005 ? "over" : spent >= budgetTotal - 0.005 ? "reached" : "") : "none";
         return (<React.Fragment>
@@ -4664,7 +4674,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
           <thead><tr><th style={{ width: 24 }}></th><th>{t("Catégorie")}</th><th className="num">{t("Budget mensuel")}</th><th className="num">{t("Réel ({m})", { m: curMonthLabel })}</th><th className="num">{t("Écart")}</th><th></th></tr></thead>
           <tbody>
             {expenseCategories.map((c, idx) => {
-              const total = categoryTotal(viewId, c.id);
+              const total = categorySpent(viewId, c.id);
               const diff = (Number(c.budget) || 0) - total;
               const budget = Number(c.budget) || 0;
               const pct = budget > 0 ? Math.min(150, (total / budget) * 100) : (total > 0 ? 150 : 0);
@@ -4798,6 +4808,16 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
                       <span className="money-amt">{fmt(otherIncomeFromTransactions(viewId))}</span>
                     </button>
                     {openAutoDetails.other && renderAutoDetails(otherIncomeCat.id, -1)}
+                  </React.Fragment>
+                )}
+                {receivedInSpending(viewId) > 0.004 && (
+                  <React.Fragment>
+                    <button type="button" className="money-line auto" onClick={() => setOpenAutoDetails((o) => ({ ...o, received: !o.received }))}
+                      title={t("Argent reçu dans une catégorie de dépenses (remboursement, part rendue…) : compté en revenu, il ne diminue pas les dépenses")}>
+                      <span>{openAutoDetails.received ? "▾" : "▸"} {t("Remboursements et rentrées")} <span className="money-meta">· {t("auto")}</span></span>
+                      <span className="money-amt">{fmt(receivedInSpending(viewId))}</span>
+                    </button>
+                    {openAutoDetails.received && renderAutoDetails("__received__", -1)}
                   </React.Fragment>
                 )}
                 {shownIncome.map((l) => (
