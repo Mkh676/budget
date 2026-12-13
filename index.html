@@ -634,6 +634,9 @@
   .sub-list { display: flex; flex-direction: column; gap: 8px; padding: 4px 16px 8px; }
   .sub-name { max-width: 420px; }
   @media (max-width: 640px) { .recap-sums { grid-template-columns: 1fr; } }
+  .tx-amt-filter { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
+  .tx-amt-input { width: 84px; padding: 7px 8px; border: 1px solid var(--rule); border-radius: 10px; background: var(--paper); color: var(--ink); font: inherit; font-size: 13px; }
+  @media (max-width: 720px) { .tx-amt-filter { flex: 1 1 100%; min-width: 0; } .tx-amt-filter select.tx-select { flex: 2 1 0; width: auto; min-width: 0; } .tx-amt-filter input.tx-amt-input { flex: 1 1 0; width: auto; min-width: 0; } }
   .cat-group-row td { background: var(--sand); font-weight: 700; padding-top: 10px; padding-bottom: 10px; }
   .cat-group-row input.cat-group-name { font-weight: 700; background: transparent; border-color: transparent; }
   .cat-group-row input.cat-group-name:hover, .cat-group-row input.cat-group-name:focus { border-color: var(--rule); background: var(--paper); }
@@ -751,6 +754,19 @@ const EN = {
   "Chargement…": "Loading…",
   "Chargement du budget…": "Loading the budget…",
   "Réessayer": "Try again",
+  "Filtrer par montant": "Filter by amount",
+  "Sens": "Direction",
+  "Montant : tous": "Amount: all",
+  "Sorties (dépenses)": "Money out",
+  "Rentrées": "Money in",
+  "min €": "min €",
+  "max €": "max €",
+  "Montant minimum": "Minimum amount",
+  "Montant maximum": "Maximum amount",
+  "Année": "Year",
+  "Année précédente": "Previous year",
+  "Année suivante": "Next year",
+  "Choisir l'année": "Pick the year",
   "Changer de catégorie": "Change category",
   "Hébergement": "Accommodation",
   "Transport (avion, train)": "Transport (plane, train)",
@@ -2601,6 +2617,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
   }, [household.id]);
   // Transaction list: search (keyword or amount), category filter, sort.
   const [txQuery, setTxQuery] = useState("");
+  const [txAmt, setTxAmt] = useState({ min: "", max: "", dir: "" }); // amount filter (in €, either sign) and direction: "" | "out" | "in"
   const [txYear, setTxYear] = useState(false); // transactions list: the period shown (false) or its whole year
   const [txCatFilter, setTxCatFilter] = useState(""); // "" = all, "__none__" = uncategorized, else a category id
   const [txSort, setTxSort] = useState("default");
@@ -4152,11 +4169,31 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
     return x.getUTCDate() + " " + names[x.getUTCMonth()];
   };
   const cycleLabel = (c) => t("Paie du {a} au {b}", { a: shortDate(c.start), b: shortDate(c.end) });
+  // The Transactions page also offers the whole year.
+  const yearMode = view === "transactions" && txYear && !!viewYear;
   const periodToggle = (
     <div className="period-toggle" role="group" aria-label={t("Période")}>
-      <button type="button" className={periodMode === "month" ? "on" : ""} aria-pressed={periodMode === "month"} onClick={() => setPeriodMode("month")}>{t("Mois")}</button>
-      <button type="button" className={periodMode === "cycle" ? "on" : ""} aria-pressed={periodMode === "cycle"} onClick={() => setPeriodMode("cycle")}>{t("Paie à paie")}</button>
+      <button type="button" className={periodMode === "month" && !yearMode ? "on" : ""} aria-pressed={periodMode === "month" && !yearMode} onClick={() => { setPeriodMode("month"); setTxYear(false); }}>{t("Mois")}</button>
+      <button type="button" className={periodMode === "cycle" && !yearMode ? "on" : ""} aria-pressed={periodMode === "cycle" && !yearMode} onClick={() => { setPeriodMode("cycle"); setTxYear(false); }}>{t("Paie à paie")}</button>
+      {view === "transactions" && viewYear && (
+        <button type="button" className={yearMode ? "on" : ""} aria-pressed={yearMode} onClick={() => setTxYear(true)}>{t("Année")}</button>
+      )}
     </div>
+  );
+  const listYears = [...new Set(sortedMonths.map((m) => (monthSortKey(m) || "").slice(0, 4)).filter(Boolean))].sort();
+  const goYear = (y) => {
+    if (inCycle) { const c = cycles.find((x) => dayToIso(x.start).slice(0, 4) === y); if (c) setSelectedCycle(c.id); return; }
+    const mo = sortedMonths.find((m) => (monthSortKey(m) || "").startsWith(y)); if (mo) setSelectedMonth(mo.id);
+  };
+  const yearIdx = listYears.indexOf(viewYear);
+  const yearNav = (
+    <React.Fragment>
+      <button className="month-nav" title={t("Année précédente")} disabled={yearIdx <= 0} onClick={() => goYear(listYears[yearIdx - 1])}>‹</button>
+      <select aria-label={t("Choisir l'année")} value={viewYear || ""} onChange={(e) => goYear(e.target.value)}>
+        {listYears.map((y) => (<option key={y} value={y}>{y}</option>))}
+      </select>
+      <button className="month-nav" title={t("Année suivante")} disabled={yearIdx < 0 || yearIdx >= listYears.length - 1} onClick={() => goYear(listYears[yearIdx + 1])}>›</button>
+    </React.Fragment>
   );
   const cycleNav = inCycle && (
     <React.Fragment>
@@ -5135,7 +5172,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
       {noCycleNote}
       <div className="month-bar">
         {periodToggle}
-        {inCycle ? cycleNav : (<React.Fragment>
+        {yearMode ? yearNav : inCycle ? cycleNav : (<React.Fragment>
         <button className="month-nav" title={t("Mois précédent")} disabled={curIdx <= 0} onClick={() => setSelectedMonth(sortedMonths[curIdx - 1].id)}>‹</button>
         <select aria-label={t("Choisir le mois")} value={selectedMonth} onChange={(e) => setSelectedMonth(e.target.value)}>
           {sortedMonths.map((m) => (<option key={m.id} value={m.id}>{displayMonth(m.label)}</option>))}
@@ -5508,7 +5545,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
         </div>
         {(showTransactions || view === "transactions") && (
           <div className="tx-body">
-            {viewYear && (
+            {viewYear && view !== "transactions" && (
               <div className="period-toggle tx-scope" role="group" aria-label={t("Transactions affichées")}>
                 <button type="button" className={!txYear ? "on" : ""} aria-pressed={!txYear} onClick={() => setTxYear(false)}>{t(inCycle ? "Cette paie" : "Ce mois")}</button>
                 <button type="button" className={txYear ? "on" : ""} aria-pressed={txYear} onClick={() => setTxYear(true)}>{t("Toute l'année {y}", { y: viewYear })}</button>
@@ -5546,9 +5583,18 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
                 label: (a, b) => (a.label || "").localeCompare(b.label || "", LANG),
               };
               const sortKey = txSort === "default" ? "date_desc" : txSort;
-              const all = everything.filter((tx) => matchesSearch(tx) && matchesCategory(tx));
+              const amtMin = txAmt.min === "" ? null : Number(String(txAmt.min).replace(",", "."));
+              const amtMax = txAmt.max === "" ? null : Number(String(txAmt.max).replace(",", "."));
+              const matchesAmount = (tx) => {
+                const a = Number(tx.amount) || 0, v = Math.abs(a);
+                if (txAmt.dir === "out" && !(a > 0)) return false;
+                if (txAmt.dir === "in" && !(a < 0)) return false;
+                return (amtMin === null || isNaN(amtMin) || v >= amtMin - 0.004) && (amtMax === null || isNaN(amtMax) || v <= amtMax + 0.004);
+              };
+              const amtFiltering = txAmt.min !== "" || txAmt.max !== "" || !!txAmt.dir;
+              const all = everything.filter((tx) => matchesSearch(tx) && matchesCategory(tx) && matchesAmount(tx));
               all.sort(sorters[sortKey]);
-              const filtering = !!(txQuery.trim() || txCatFilter);
+              const filtering = !!(txQuery.trim() || txCatFilter || amtFiltering);
               const filteredTotal = all.reduce((s, tx) => s + (Number(tx.amount) || 0), 0);
               const counts = {
                 check: everything.filter(toCheck).length,
@@ -5743,8 +5789,18 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
                       <option value="category">{t("Catégorie (A→Z)")}</option>
                       <option value="label">{t("Libellé (A→Z)")}</option>
                     </select>
+                    <div className="tx-amt-filter" role="group" aria-label={t("Filtrer par montant")}>
+                      <select className={"tx-select" + (txAmt.dir ? " active" : "")} aria-label={t("Sens")} value={txAmt.dir} onChange={(e) => setTxAmt((x) => ({ ...x, dir: e.target.value }))}>
+                        <option value="">{t("Montant : tous")}</option>
+                        <option value="out">{t("Sorties (dépenses)")}</option>
+                        <option value="in">{t("Rentrées")}</option>
+                      </select>
+                      <input type="number" inputMode="decimal" min="0" className="tx-amt-input" placeholder={t("min €")} aria-label={t("Montant minimum")} value={txAmt.min} onChange={(e) => setTxAmt((x) => ({ ...x, min: e.target.value }))} />
+                      <span aria-hidden="true">–</span>
+                      <input type="number" inputMode="decimal" min="0" className="tx-amt-input" placeholder={t("max €")} aria-label={t("Montant maximum")} value={txAmt.max} onChange={(e) => setTxAmt((x) => ({ ...x, max: e.target.value }))} />
+                    </div>
                     {(filtering || txSort !== "default") && (
-                      <button className="btn-link" style={{ marginTop: 0 }} onClick={() => { setTxQuery(""); setTxCatFilter(""); setTxSort("default"); }}>{t("Réinitialiser")}</button>
+                      <button className="btn-link" style={{ marginTop: 0 }} onClick={() => { setTxQuery(""); setTxCatFilter(""); setTxSort("default"); setTxAmt({ min: "", max: "", dir: "" }); }}>{t("Réinitialiser")}</button>
                     )}
                     <button type="button" className={"tx-filter" + (selectMode ? " active" : "")} style={{ marginLeft: "auto" }}
                       onClick={() => { setSelectMode((v) => !v); setSelectedTx({}); setOpenTx(null); }}>
