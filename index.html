@@ -607,6 +607,7 @@
   .tx-badge.bad { background: var(--red-soft); color: var(--red-ink); }
   .tx-badge.warn { background: var(--amber-soft); color: var(--amber); }
   .tx-badge.sav { background: var(--blue-soft); color: var(--ink); }
+  .tx-badge.info { background: var(--sand); color: var(--ink-soft); }
   button.tx-badge { cursor: pointer; }
   button.tx-badge:hover { filter: brightness(0.95); }
   .tx-catcell { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
@@ -719,6 +720,10 @@ const EN = {
   "Chargement…": "Loading…",
   "Chargement du budget…": "Loading the budget…",
   "Réessayer": "Try again",
+  "reçu(s) en {m}": "received in {m}",
+  "Salaire de ce mois pris en attendant l'import de {m}": "This month's salary used until {m} is imported",
+  "Un salaire reçu un mois compte dans les revenus du mois suivant": "A salary received in one month counts as the next month's income",
+  "→ compté en {m}": "→ counted in {m}",
   "Total : {amt}": "Total: {amt}",
   "Évolution du total épargne, fin de mois": "Total savings over time, month end",
   "Évolution de toute l'épargne (fin de mois)": "All savings over time (month end)",
@@ -2030,6 +2035,11 @@ function latestSavingsBalance(acc) {
 // transfers to the joint account as a trace of their income: those count.
 // Savings statements (Épargne page) don't change this figure; they tell where the money went:
 // net deposits on the savings accounts (interest apart), the rest stayed on current accounts.
+// Salary received in month M pays for month M+1: it is that month's income. Until the month
+// before has any line (e.g. the first month imported), a month uses its own salary meanwhile.
+function shiftMonthKey(k, n) { let [y, m] = k.split("-").map(Number); m += n; while (m > 12) { m -= 12; y++; } while (m < 1) { m += 12; y--; } return y + "-" + String(m).padStart(2, "0"); }
+const txMonthKey = (tx, fallbackKey) => (/^\d{4}-\d{2}/.test(tx.date || "") ? tx.date.slice(0, 7) : fallbackKey);
+
 function summarizeTotal(list, members) {
   const keyOfDay = (day) => { const d = new Date(day * 86400000); return d.getUTCFullYear() + "-" + String(d.getUTCMonth() + 1).padStart(2, "0"); };
   const hasOwnLines = (doc) => Object.values(doc.transactions || {}).some((l) => (l || []).length > 0);
@@ -2065,6 +2075,8 @@ function summarizeTotal(list, members) {
     const known = new Set(cats.map((c) => c.id));
     const incomeIds = new Set([sp.salaire, sp.otherIncome].filter(Boolean).map((c) => c.id));
     const neutralIds = new Set([sp.epargne, sp.transfer].filter(Boolean).map((c) => c.id));
+    const docKeys = new Set();
+    for (const m of doc.months || []) for (const tx of (doc.transactions || {})[m.id] || []) { const kk = txMonthKey(tx, monthSortKey(m)); if (kk) docKeys.add(kk); }
     for (const m of doc.months || []) {
       const k = monthSortKey(m);
       if (!k) continue;
@@ -2076,7 +2088,13 @@ function summarizeTotal(list, members) {
       for (const tx of (doc.transactions || {})[m.id] || []) {
         const a = Number(tx.amount) || 0;
         if (!a || neutralIds.has(tx.categoryId)) continue;
-        if (incomeIds.has(tx.categoryId)) {
+        if (sp.salaire && tx.categoryId === sp.salaire.id) {
+          if (d.key === "household" && fromMember(tx)) continue;
+          // Salary: the income of the next month (and of its own month while the month before has no line).
+          const kd = txMonthKey(tx, k);
+          const ks = [shiftMonthKey(kd, 1)].concat(docKeys.has(shiftMonthKey(kd, -1)) ? [] : [kd]);
+          for (const kk of ks) { row(kk).income -= a; by(kk, d.name).income -= a; }
+        } else if (incomeIds.has(tx.categoryId)) {
           if (d.key === "household" && fromMember(tx)) continue;
           r.income -= a; b.income -= a;
         } else if (known.has(tx.categoryId)) (byCat[tx.categoryId] = byCat[tx.categoryId] || []).push(tx); // refunds: see splitCategoryLines
@@ -2787,7 +2805,24 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
   const txMonth = (m, txId) => (isCycleId(m) ? Object.keys(transactions).find((k) => (transactions[k] || []).some((x) => x.id === txId)) || m : m);
 
   // Salaire transactions are money received (negative app-amount) — flip sign for income.
-  const salaryFromTransactions = (m) => (salaireCat ? -categoryTotal(m, salaireCat.id) : 0);
+  // Salary received in month M counts in month M+1 (see shiftMonthKey); pay cycles keep their own lines.
+  const txByKey = useMemo(() => {
+    const map = {};
+    for (const [mid, list] of Object.entries(transactions)) {
+      const mo = months.find((x) => x.id === mid), mk = mo ? monthSortKey(mo) : null;
+      for (const x of list || []) { const k = txMonthKey(x, mk); if (k) (map[k] = map[k] || []).push(x); }
+    }
+    return map;
+  }, [transactions, months]);
+  // { lines, from: "YYYY-MM" the salary was received in, meanwhile: true when it's the month's own salary }
+  const salaryOf = (m) => {
+    if (!salaireCat) return { lines: [], from: null, meanwhile: false };
+    const mo = !isCycleId(m) && months.find((x) => x.id === m), k = mo ? monthSortKey(mo) : null;
+    if (!k) return { lines: monthTransactions(m).filter((t) => t.categoryId === salaireCat.id), from: null, meanwhile: false };
+    const prev = shiftMonthKey(k, -1), meanwhile = !(txByKey[prev] || []).length, from = meanwhile ? k : prev;
+    return { lines: (txByKey[from] || []).filter((t) => t.categoryId === salaireCat.id), from, meanwhile };
+  };
+  const salaryFromTransactions = (m) => -salaryOf(m).lines.reduce((s, t) => s + (Number(t.amount) || 0), 0);
   const otherIncomeFromTransactions = (m) => (otherIncomeCat ? -categoryTotal(m, otherIncomeCat.id) : 0);
   // Épargne transactions are money moved out to savings (positive app-amount) — add as-is.
   const epargneFromTransactions = (m) => (epargneCat ? categoryTotal(m, epargneCat.id) : 0);
@@ -4094,7 +4129,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
   // category. `sign` flips amounts so they read the same way as the total
   // (salary is stored negative = money received).
   const renderAutoDetails = (catId, sign) => {
-    const txs = monthTransactions(viewId).filter((t) => catId === "__received__"
+    const txs = catId === "__salary__" ? salaryOf(viewId).lines : monthTransactions(viewId).filter((t) => catId === "__received__"
       ? Number(t.amount) < 0 && expenseCategories.some((c) => c.id === t.categoryId && !lineNetsRefund(t, c))
       : t.categoryId === catId);
     return (
@@ -4936,10 +4971,13 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
                   <React.Fragment>
                     <button type="button" className="money-line auto" onClick={() => setOpenAutoDetails((o) => ({ ...o, salaire: !o.salaire }))}
                       title={t("Total automatique des transactions catégorisées « {cat} »", { cat: salaireCat.name })}>
-                      <span>{openAutoDetails.salaire ? "▾" : "▸"} {cap(salaireCat.name)} <span className="money-meta">· {plural(countIn(salaireCat.id), t("virement"))}, {t("auto")}</span></span>
+                      <span>{openAutoDetails.salaire ? "▾" : "▸"} {cap(salaireCat.name)} <span className="money-meta">· {plural(salaryOf(viewId).lines.length, t("virement"))}{salaryOf(viewId).from ? " " + t("reçu(s) en {m}", { m: monthKeyLabel(salaryOf(viewId).from).toLowerCase() }) : ""}, {t("auto")}</span></span>
                       <span className="money-amt">{fmt(salaryFromTransactions(viewId))}</span>
                     </button>
-                    {openAutoDetails.salaire && renderAutoDetails(salaireCat.id, -1)}
+                    {salaryOf(viewId).meanwhile && salaryOf(viewId).lines.length > 0 && (
+                      <div className="money-meta" style={{ padding: "0 0 6px 16px" }}>{t("Salaire de ce mois pris en attendant l'import de {m}", { m: monthKeyLabel(shiftMonthKey(salaryOf(viewId).from, -1)).toLowerCase() })}</div>
+                    )}
+                    {openAutoDetails.salaire && renderAutoDetails("__salary__", -1)}
                   </React.Fragment>
                 )}
                 {otherIncomeCat && countIn(otherIncomeCat.id) > 0 && (
@@ -5148,6 +5186,9 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
                           <span className="tx-date-m">{shortTxDate(tx.date)} ·</span>
                           <span>{txSource(tx)}</span>
                           {!cat && <span className="tx-badge bad">{t("À trier")}</span>}
+                          {!inCycle && cat && cat.id === salaireCat?.id && Number(tx.amount) < 0 && /^\d{4}-\d{2}/.test(tx.date || "") && (
+                            <span className="tx-badge info" title={t("Un salaire reçu un mois compte dans les revenus du mois suivant")}>{t("→ compté en {m}", { m: monthKeyLabel(shiftMonthKey(tx.date.slice(0, 7), 1)).toLowerCase() })}</span>
+                          )}
                           {tx.saveAcct && cat && (cat.id === epargneCat?.id || cat.id === transferCat?.id) && (
                             <button type="button" className="tx-badge sav" disabled={selectMode}
                               title={t("Cliquer pour basculer entre « épargne » et « virement interne »")}

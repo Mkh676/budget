@@ -13,6 +13,15 @@ Le dépôt est public : n'écrire ici aucun nom réel, e-mail ou IBAN.
 - Les mouvements internes (entre les comptes des membres du foyer, ou entre eux) ne sont jamais
   des dépenses ni des revenus.
 
+## Salaires
+
+- Un salaire reçu le mois M compte dans les revenus du mois **M+1** (affichage « Mois » et Total).
+  Les dépenses restent dans leur mois. Concerne la catégorie Salaire (Perso) et « Revenus du foyer »
+  (budget commun). La ligne reste dans la liste de son mois, avec le badge « → compté en … ».
+- Exception : tant que le mois précédent n'a aucune opération importée (ex. janvier 2026 sans
+  décembre 2025), le mois prend son propre salaire en attendant.
+- L'affichage « Paie à paie » n'est pas concerné.
+
 ## Virements nommant un membre du foyer
 
 Un virement (entrant ou sortant) dont **la personne en face** est un membre du foyer (le nom vient
