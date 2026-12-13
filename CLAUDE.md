@@ -59,5 +59,7 @@ badge ⇄ permet de basculer une ligne entre épargne et virement interne.
 - Une ligne non affectée à la main est rattachée au voyage pendant lequel elle est datée (devinée).
   Une ligne affectée à un voyage compte dans ce voyage même hors de ses dates ; affectée ailleurs
   (ou « Non affecté »), elle sort du voyage de ses dates.
+- Un voyage ne contient **que** des lignes « Vacances - voyages » (plus ses dépenses en espèces de
+  cette catégorie) : jamais d'autres catégories ni de lignes perso. Un voyage ne dépasse donc jamais le Récap.
 - Les sous-catégories sont communes à tous les voyages (Vacances › Sous-catégories).
 - Rien de tout cela ne change le budget mensuel.

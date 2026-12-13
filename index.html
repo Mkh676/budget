@@ -754,6 +754,7 @@ const EN = {
   "Chargement…": "Loading…",
   "Chargement du budget…": "Loading the budget…",
   "Réessayer": "Try again",
+  "(dont espèces {x})": "(incl. cash {x})",
   "montant €": "amount €",
   "ou": "or",
   "Un montant, en plus ou en moins : 42 (42,00 à 42,99) ou 42,10 (exact)": "One amount, in or out: 42 (42.00 to 42.99) or 42.10 (exact)",
@@ -867,9 +868,9 @@ const EN = {
   "Resté": "Left",
   "Relevé manquant": "Statement missing",
   "Épargné = revenus (salaires et autres rentrées) − dépenses, sur tous les budgets. Les mouvements entre vos comptes (virements internes, épargne, versements d'un membre sur le compte joint) ne comptent pas. « Placé » vient des relevés de livrets importés ; * = relevé manquant pour ce mois.": "Saved = income (salaries and other money in) − spending, over every budget. Money moved between your accounts (internal transfers, savings, a member's payments into the joint account) doesn't count. \"Placed\" comes from the imported savings statements; * = statement missing for that month.",
-  "Créez un onglet par voyage (ex : « Espagne », du 12 au 26 octobre) avec « + Vacances ». Il reprend tout seul les dépenses de vos comptes bancaires entre ces dates (comptes joints et perso), qui restent aussi dans leurs mois. Ajoutez-y les dépenses en espèces. Vous y voyez le total, par catégorie et par jour.": "Create one tab per trip (e.g. \"Spain\", 12 to 26 October) with \"+ Vacation\". It picks up your bank accounts' spending between those dates by itself (joint and personal accounts), which also stays in its months. Add cash spending there. You see the total, by category and per day.",
+  "Créez un onglet par voyage (ex : « Espagne », du 12 au 26 octobre) avec « + Vacances ». Il reprend les transactions « Vacances - voyages » datées pendant le voyage, ou que vous lui affectez dans le Récap ; elles restent aussi dans leurs mois. Ajoutez-y les dépenses en espèces.": "Create one tab per trip (e.g. \"Spain\", 12 to 26 October) with \"+ Vacation\". It holds the \"Holidays - travel\" transactions dated during the trip, or given to it in the Summary; they stay in their months too. Add cash expenses there.",
   "+ Dépense en espèces": "+ Cash expense",
-  "Les dépenses bancaires entre ces dates sont reprises automatiquement.": "Bank spending between these dates is picked up automatically.",
+  "Seules les transactions « Vacances - voyages » comptent ; affectez-les dans le Récap.": "Only \"Holidays - travel\" transactions count; assign them in the Summary.",
   "Aucune dépense bancaire entre ces dates pour l'instant. Les dépenses en espèces s'ajoutent avec « + Dépense en espèces ».": "No bank spending between these dates yet. Add cash spending with \"+ Cash expense\".",
   "Ses {n} dépense(s) en espèces seront supprimées aussi (les mois ne changent pas).": "Its {n} cash expense(s) will be deleted too (the months don't change).",
   "perso": "personal",
@@ -4025,26 +4026,15 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
     setTripSubs((xs) => [...xs, { id, name }]);
     return id;
   };
+  // A trip holds only this budget's "Vacances - voyages" lines given to it (or dated in it, when not
+  // given by hand), and its cash expenses in that category: never more than the Récap.
   const tripTransactions = (trip, removed = false) => {
     const excluded = new Set(trip.excluded || []);
-    const during = bankLinesDuring(trip, { months, transactions }, [salaireCat, epargneCat, otherIncomeCat, transferCat])
-      .filter(({ tx }) => tx.tripId === undefined || tx.tripId === trip.id)
-      .map(({ tx, m }) => ({ ...tx, _from: "own", _m: m }));
-    const dIds = new Set(during.map((x) => x.id));
-    const given = Object.entries(transactions).flatMap(([m, list]) => (list || []).filter((tx) => tx.tripId === trip.id && !dIds.has(tx.id)).map((tx) => ({ ...tx, _from: "own", _m: m })));
-    const own = [...during, ...given];
-    const perso = space.kind !== "household" ? [] : memberDocs.flatMap((d) => {
-      const sp = specialCategories(d.data.categories || []);
-      return bankLinesDuring(trip, d.data, [sp.salaire, sp.epargne, sp.otherIncome, sp.transfer]).map(({ tx }) => {
-        const pc = (d.data.categories || []).find((c) => c.id === tx.categoryId);
-        const hc = pc && catByName(pc.name);
-        // A personal category is shown under the household's category of the same name.
-        return { ...tx, categoryId: hc ? hc.id : pc ? "perso:" + normText(pc.name) : "", _catName: pc ? pc.name : "", _from: "perso", _owner: d.name };
-      });
-    });
-    if (removed) return [...own, ...perso].filter((tx) => excluded.has(tx.id));
-    return [...own, ...perso].filter((tx) => !excluded.has(tx.id)).concat(tripCash(trip).map((tx) => ({ ...tx, _from: "cash" })));
+    const own = vacLines.filter(({ tx }) => tripOfLine(tx) === trip.id).map(({ tx, m }) => ({ ...tx, _from: "own", _m: m }));
+    if (removed) return own.filter((tx) => excluded.has(tx.id));
+    return own.filter((tx) => !excluded.has(tx.id)).concat(tripVacCash(trip).map((tx) => ({ ...tx, _from: "cash" })));
   };
+  const tripVacCash = (trip) => (vacCat ? tripCash(trip).filter((x) => x.categoryId === vacCat.id) : []);
   // A trip line counts when money goes out, or when it is a refund that reduces its category's cost.
   const tripCount = (tx) => {
     const a = Number(tx.amount) || 0;
@@ -4097,7 +4087,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
     const now = new Date();
     const today = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0") + "-" + String(now.getDate()).padStart(2, "0");
     const id = uid("tx");
-    setTripTxs(trip.id, (list) => [...list, { id, date: inTripDates(trip, today) ? today : trip.start, label: t("Nouvelle dépense"), amount: 0, categoryId: "" }]);
+    setTripTxs(trip.id, (list) => [...list, { id, date: inTripDates(trip, today) ? today : trip.start, label: t("Nouvelle dépense"), amount: 0, categoryId: vacCat ? vacCat.id : "" }]);
     setOpenTripTx(id);
   };
   const toggleRecurring = (m, txId) => {
@@ -4681,7 +4671,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
           <div className="month-bar">
             <div className="acc-pills" role="tablist" aria-label={t("Vacances")}>
               <button role="tab" aria-selected={vacPage === "recap"} className={"acc-pill" + (vacPage === "recap" ? " active" : "")} onClick={() => setSelectedTrip("__recap__")}>
-                {t("Récap")}{vacCat && <span className="m">{fmt(Math.round(vacLines.reduce((x, l) => x + (Number(l.tx.amount) || 0), 0)))}</span>}
+                {t("Récap")}{vacCat && <span className="m">{fmt(Math.round(Math.max(0, vacLines.reduce((x, l) => x + tripCount(l.tx), 0) + trips.reduce((x, tr) => x + tripVacCash(tr).reduce((y, tx) => y + tripCount(tx), 0), 0))))}</span>}
               </button>
               {trips.map((x) => (
                 <button key={x.id} role="tab" aria-selected={!!trip && x.id === trip.id} className={"acc-pill" + (trip && x.id === trip.id ? " active" : "")} onClick={() => { setSelectedTrip(x.id); setOpenTripTx(null); }}>
@@ -4713,7 +4703,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
 
           {!trips.length && !f && vacPage === "recap" && (
             <div className="panel"><div className="import-hint" style={{ padding: "22px 26px", fontSize: 15 }}>
-              {t("Créez un onglet par voyage (ex : « Espagne », du 12 au 26 octobre) avec « + Vacances ». Il reprend tout seul les dépenses de vos comptes bancaires entre ces dates (comptes joints et perso), qui restent aussi dans leurs mois. Ajoutez-y les dépenses en espèces. Vous y voyez le total, par catégorie et par jour.")}
+              {t("Créez un onglet par voyage (ex : « Espagne », du 12 au 26 octobre) avec « + Vacances ». Il reprend les transactions « Vacances - voyages » datées pendant le voyage, ou que vous lui affectez dans le Récap ; elles restent aussi dans leurs mois. Ajoutez-y les dépenses en espèces.")}
             </div></div>
           )}
 
@@ -4736,7 +4726,8 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
             const subName = (id) => tripSubs.find((x) => x.id === id)?.name || "";
             const rows = vacLines.map((l) => ({ ...l, trip: tripOfLine(l.tx), guessed: l.tx.tripId === undefined && !!tripOfLine(l.tx), sub: subName(l.tx.tripSub) ? l.tx.tripSub : "" }))
               .sort((a, b) => (b.tx.date || "").localeCompare(a.tx.date || ""));
-            const amt = (list) => list.reduce((x, r) => x + (Number(r.tx.amount) || 0), 0);
+            const amt = (list) => Math.max(0, list.reduce((x, r) => x + tripCount(r.tx), 0));
+            const cashOf = (id) => { const tr = trips.find((x) => x.id === id); return tr ? Math.max(0, tripVacCash(tr).reduce((y, tx) => y + tripCount(tx), 0)) : 0; };
             const shown = rows.filter((r) => !recapFilter ? true : recapFilter === "__notrip__" ? !r.trip : recapFilter === "__nosub__" ? !r.sub : r.trip === recapFilter);
             const picked = shown.filter((r) => recapSel[r.tx.id]);
             const refs = (list) => list.map((r) => ({ m: r.m, id: r.tx.id }));
@@ -4776,7 +4767,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
               <button type="button" className={"tx-filter" + (recapFilter === value ? " active" : "")} onClick={() => { setRecapFilter(recapFilter === value ? "" : value); setRecapSel({}); }}>{label}{n !== undefined ? " · " + n : ""}</button>
             );
             const byTrip = [...trips.map((x) => ({ id: x.id, name: x.name })), { id: "", name: t("Non affecté") }]
-              .map((x) => ({ ...x, list: rows.filter((r) => r.trip === x.id) })).filter((x) => x.list.length);
+              .map((x) => ({ ...x, list: rows.filter((r) => r.trip === x.id) })).filter((x) => x.list.length || cashOf(x.id) > 0);
             const bySub = [...tripSubs, { id: "", name: t("Sans sous-catégorie") }].map((x) => ({ ...x, list: rows.filter((r) => r.sub === x.id) })).filter((x) => x.list.length);
             const allPicked = shown.length > 0 && picked.length === shown.length;
             return (
@@ -4784,7 +4775,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
                 <div className="panel-title">{t("Toutes les transactions « {cat} »", { cat: vacCat.name })}</div>
                 <div className="recap-sums">
                   <div><div className="hero-label">{t("Par voyage")}</div>
-                    {byTrip.map((x) => (<div key={"t" + x.id} className="recap-sum"><span>{x.name}</span><strong>{fmt(Math.round(amt(x.list)))}</strong></div>))}</div>
+                    {byTrip.map((x) => (<div key={"t" + x.id} className="recap-sum"><span>{x.name}{cashOf(x.id) > 0 ? " " + t("(dont espèces {x})", { x: fmt(Math.round(cashOf(x.id))) }) : ""}</span><strong>{fmt(Math.round(amt(x.list) + cashOf(x.id)))}</strong></div>))}</div>
                   <div><div className="hero-label">{t("Par sous-catégorie")}</div>
                     {bySub.map((x) => (<div key={"s" + x.id} className="recap-sum"><span>{x.name}</span><strong>{fmt(Math.round(amt(x.list)))}</strong></div>))}</div>
                 </div>
@@ -4847,7 +4838,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
               {budgetTotal > 0 && <div className="bar-track"><div className={"bar-fill " + overall} style={{ width: Math.min(100, (spent / budgetTotal) * 100) + "%" }}></div></div>}
               <div className="tx-edit-actions" style={{ marginTop: 16 }}>
                 <button type="button" className="tx-btn" onClick={() => addTripExpense(trip)}>{t("+ Dépense en espèces")}</button>
-                <span className="import-hint" style={{ alignSelf: "center" }}>{t("Les dépenses bancaires entre ces dates sont reprises automatiquement.")}</span>
+                <span className="import-hint" style={{ alignSelf: "center" }}>{t("Seules les transactions « Vacances - voyages » comptent ; affectez-les dans le Récap.")}</span>
               </div>
             </div>
 
