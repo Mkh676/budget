@@ -707,7 +707,7 @@ const EN = {
   "Créer un foyer": "Create a household",
   "Rejoindre avec un code": "Join with a code",
   "Nom du foyer": "Household name",
-  "ex: Famille Massard": "e.g. The Smith family",
+  "ex: Famille Martin": "e.g. The Smith family",
   "Créer": "Create",
   "Code d'invitation": "Invite code",
   "ex: a1b2c3d4": "e.g. a1b2c3d4",
@@ -1689,6 +1689,39 @@ function fillFromRules(txsByMonth, rules, categories) {
   return changed ? out : txsByMonth;
 }
 
+// ---------- Account holders ----------
+// The names on the connected bank accounts ("MME DUPONT MARTIN A", "M MARTIN PAUL")
+// recognise transfers between your own accounts, whatever name you gave yourself in the app.
+// A label must carry two words of one holder's name, so a relative with the same surname
+// ("LUC MARTIN") isn't taken for you.
+const HOLDER_STOP = new Set(["mme", "mr", "mle", "mlle", "madame", "monsieur", "ou", "et", "compte", "depots", "depot", "carte", "visa", "ultim", "welcome", "bancaire", "premier", "gold", "infinite", "joint", "courant", "cheques", "livret", "epargne"]);
+function holderWords(name) {
+  return [...new Set(normText(name).split(" ").filter((w) => w.length >= 3 && !HOLDER_STOP.has(w) && !/\d/.test(w)))];
+}
+// Banks cut names short ("DUPONT-MART"): a label word of 4+ letters may be the start of a name word.
+function namesHolder(normalizedLabel, holders) {
+  const tokens = normalizedLabel.split(" ");
+  const has = (w) => tokens.some((x) => x === w || (x.length >= 4 && w.startsWith(x)));
+  return (holders || []).some((ws) => ws.length >= 2 && ws.filter(has).length >= 2);
+}
+// Lines left without a category that are transfers between your own accounts get the
+// category an import would have given them (see isInternalTransfer in the tracker).
+function fillInternalTransfers(txsByMonth, categories, isInternal, pick) {
+  const ids = new Set((categories || []).map((c) => c.id));
+  let changed = false;
+  const out = {};
+  for (const [m, list] of Object.entries(txsByMonth || {})) {
+    out[m] = (list || []).map((x) => {
+      if (ids.has(x.categoryId) || x.recurring || x.categorySource === "manual" || !isInternal(x.label)) return x;
+      const c = pick(x);
+      if (!c) return x;
+      changed = true;
+      return { ...x, categoryId: c, categorySource: "internal" };
+    });
+  }
+  return changed ? out : txsByMonth;
+}
+
 // ---------- Savings recognition (Livret A / LDD) ----------
 // Transfers to and from savings accounts that aren't connected are recognised from their bank
 // labels, then put in "Épargne" (money saved; a withdrawal is negative) or "Virement interne".
@@ -1959,8 +1992,9 @@ function latestSavingsBalance(acc) {
 function summarizeTotal(list, members) {
   const keyOfDay = (day) => { const d = new Date(day * 86400000); return d.getUTCFullYear() + "-" + String(d.getUTCMonth() + 1).padStart(2, "0"); };
   const hasOwnLines = (doc) => Object.values(doc.transactions || {}).some((l) => (l || []).length > 0);
-  const ownerWords = list.filter((d) => d.key !== "household" && hasOwnLines(d.doc))
-    .flatMap((d) => normText(d.name).split(" ")).filter((w) => w.length >= 3);
+  const owners = list.filter((d) => d.key !== "household" && hasOwnLines(d.doc));
+  const ownerWords = owners.flatMap((d) => normText(d.name).split(" ")).filter((w) => w.length >= 3);
+  const ownerHolders = owners.flatMap((d) => d.holders || []);
   // Money leaving a personal budget to another of your accounts, to recognise it arriving on the joint account.
   const sent = [];
   for (const d of list) {
@@ -1971,9 +2005,10 @@ function summarizeTotal(list, members) {
       if (a > 0 && day !== null && sp.transfer && tx.categoryId === sp.transfer.id) sent.push({ a, day, used: false });
     }
   }
+  const fromMemberName = (tx) => { const l = normText(tx.label); return ownerWords.some((w) => hasWord(l, w)) || namesHolder(l, ownerHolders); };
   const fromMember = (tx) => {
     const l = normText(tx.label);
-    if (ownerWords.some((w) => hasWord(l, w))) return true;
+    if (ownerWords.some((w) => hasWord(l, w)) || namesHolder(l, ownerHolders)) return true;
     const a = -(Number(tx.amount) || 0), day = dateToDayNumber(tx.date);
     const hit = day !== null && sent.find((x) => !x.used && Math.abs(x.a - a) < 0.005 && Math.abs(x.day - day) <= 2);
     if (hit) hit.used = true;
@@ -2002,7 +2037,8 @@ function summarizeTotal(list, members) {
         if (incomeIds.has(tx.categoryId)) {
           if (d.key === "household" && fromMember(tx)) continue;
           r.income -= a; b.income -= a;
-        } else if (known.has(tx.categoryId) || a > 0) { r.spent += a; b.spent += a; } // money received without a category isn't counted
+        } else if (known.has(tx.categoryId)) { r.spent += a; b.spent += a; }
+        else if (a > 0 && !(operationType(tx.label) === "transfer" && fromMemberName(tx))) { r.spent += a; b.spent += a; } // money received without a category isn't counted; nor a transfer between your accounts
       }
     }
     for (const [key, acc] of Object.entries(doc.savingsAccounts || {})) {
@@ -2033,7 +2069,7 @@ function summarizeTotal(list, members) {
   const missing = (k) => accounts.filter((a) => !a.last || a.last < k);
   return { months, accounts, missing };
 }
-// "mariam.k.hotait@gmail.com" -> "Mariam"
+// "jane.k.doe@example.com" -> "Jane"
 function nameFromEmail(email) {
   const n = String(email || "").split("@")[0].split(/[._\-+0-9]/)[0] || "Moi";
   return n.charAt(0).toUpperCase() + n.slice(1);
@@ -2284,7 +2320,7 @@ function HouseholdSetup({ session, onReady }) {
         </div>
         {mode === "create" ? (
           <form onSubmit={createHousehold}>
-            <div className="field"><label>{t("Nom du foyer")}</label><input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder={t("ex: Famille Massard")} required /></div>
+            <div className="field"><label>{t("Nom du foyer")}</label><input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder={t("ex: Famille Martin")} required /></div>
             <button className="btn" disabled={busy}>{t("Créer")}</button>
           </form>
         ) : (
@@ -2355,6 +2391,8 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
   const [showTransactions, setShowTransactions] = useState(false);
   const [showRecurringFees, setShowRecurringFees] = useState(false);
   const [showCategories, setShowCategories] = useState(false);
+  // Holder names of the household's bank accounts: [{ words, userId (whose budget it feeds) }].
+  const [holders, setHolders] = useState([]);
   // Transaction list: search (keyword or amount), category filter, sort.
   const [txQuery, setTxQuery] = useState("");
   const [txCatFilter, setTxCatFilter] = useState(""); // "" = all, "__none__" = uncategorized, else a category id
@@ -2597,14 +2635,17 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
   // Transfers to and from the Livret A / LDD are recognised as they arrive (see detectSavings).
   const savingsCtx = useMemo(() => ({
     kind: space.kind,
-    ownerWords: space.kind === "member" ? normText(space.name || "").split(" ") : [],
+    ownerWords: space.kind === "member" ? [...normText(space.name || "").split(" "), ...holders.filter((h) => h.userId === space.userId).flatMap((h) => h.words)] : [],
     memberWords: nameWords || [],
-  }), [space.kind, space.name, (nameWords || []).join(" ")]);
+  }), [space.kind, space.name, space.userId, (nameWords || []).join(" "), holders]);
   useEffect(() => {
     if (!loaded) return;
-    const next = detectSavings(transactions, rawCategories, savingsCtx);
+    let next = detectSavings(transactions, rawCategories, savingsCtx);
+    const sp = specialCategories(rawCategories);
+    next = fillInternalTransfers(next, rawCategories, isInternalTransfer,
+      (x) => (space.kind === "household" && Number(x.amount) < 0 ? sp.salaire?.id : sp.transfer?.id) || "");
     if (next !== transactions) setTransactions(next);
-  }, [transactions, rawCategories, savingsCtx, loaded]);
+  }, [transactions, rawCategories, savingsCtx, loaded, holders]);
   // One click on a savings badge switches the line between saved and internal transfer.
   const toggleSavingsLine = (m, tx) => {
     if (!epargneCat || !transferCat) return;
@@ -2993,7 +3034,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
     if (operationType(label) !== "transfer") return false;
     const l = normText(label);
     if (/\bvirement (depuis|vers|interne|entre)\b|\b(compte a compte|own account|eigene[sn]? konto|umbuchung)\b/.test(l)) return true;
-    return (nameWords || []).some((w) => w.length >= 3 && hasWord(l, w));
+    return (nameWords || []).some((w) => w.length >= 3 && hasWord(l, w)) || namesHolder(l, holders.map((h) => h.words));
   };
   // `ownTxs` (optional): compare with these lines only, instead of every month (a vacation tab).
   const parseCsv = (text, targetMonth, ownTxs) => {
@@ -3415,8 +3456,11 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
   useEffect(() => {
     Promise.all([
       sb.from("bank_links").select("status, valid_until").eq("household_id", household.id).in("status", ["active", "expired"]),
-      sb.from("bank_accounts").select("id, name, iban_tail").eq("household_id", household.id),
-    ]).then(([l, a]) => setBankInfo({ links: l.data || [], accounts: Object.fromEntries((a.data || []).map((x) => [x.id, (x.name || t("Compte")) + (x.iban_tail ? " ··" + x.iban_tail : "")])) }));
+      sb.from("bank_accounts").select("id, name, iban_tail, target, target_user_id").eq("household_id", household.id),
+    ]).then(([l, a]) => {
+      setBankInfo({ links: l.data || [], accounts: Object.fromEntries((a.data || []).map((x) => [x.id, (x.name || t("Compte")) + (x.iban_tail ? " ··" + x.iban_tail : "")])) });
+      setHolders((a.data || []).map((x) => ({ words: holderWords(x.name || ""), userId: x.target === "member" ? x.target_user_id : null })).filter((h) => h.words.length));
+    });
   }, [household.id]);
   const bankIngesting = useRef(false);
   const bankToConsume = useRef([]);
@@ -5480,14 +5524,19 @@ function TotalView({ household, members, spaceBar, onLogout, lang, onLang }) {
   const [tot, setTot] = useState(null);
   useEffect(() => {
     (async () => {
-      const [{ data: hh }, { data: mb }] = await Promise.all([
+      const [{ data: hh }, { data: mb }, { data: ba }] = await Promise.all([
         sb.from("household_budget").select("data").eq("household_id", household.id).maybeSingle(),
         sb.from("member_budget").select("user_id, data").eq("household_id", household.id),
+        sb.from("bank_accounts").select("name, target, target_user_id").eq("household_id", household.id),
       ]);
       const list = [{ key: "household", name: t("Foyer"), doc: (hh && hh.data) || {} }];
       for (const m of members) {
         const row = (mb || []).find((r) => r.user_id === m.userId);
-        if (row) list.push({ key: m.userId, name: m.name, doc: row.data || {} });
+        // Names on the bank accounts feeding this member's budget, to recognise their transfers.
+        // (cards feed no budget but carry the full name: they count when they share two words with one of these accounts)
+        const own = (ba || []).filter((a) => a.target === "member" && a.target_user_id === m.userId).map((a) => holderWords(a.name || "")).filter((w) => w.length >= 2);
+        const holders = (ba || []).map((a) => holderWords(a.name || "")).filter((ws) => ws.length >= 2 && own.some((o) => o.filter((w) => ws.includes(w)).length >= 2));
+        if (row) list.push({ key: m.userId, name: m.name, doc: row.data || {}, holders });
       }
       setTot({ list, ...summarizeTotal(list, members) });
     })();
