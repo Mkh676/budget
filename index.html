@@ -369,6 +369,7 @@
   .sugg-btn:hover { border-color: var(--ink-soft); }
 
   /* Revenus & épargne: one card, two columns */
+  .panel.collapsed > :not(.panel-title) { display: none; }
   .money-card { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 26px 0; }
   .money-col { display: flex; flex-direction: column; gap: 10px; padding: 0 30px; min-width: 0; }
   .money-col + .money-col { border-left: 1px solid var(--rule); }
@@ -2350,8 +2351,10 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
     return () => { gone = true; };
   }, [household.id, space.kind]);
   const [saveState, setSaveState] = useState("idle");
-  const [showTransactions, setShowTransactions] = useState(true);
-  const [showRecurringFees, setShowRecurringFees] = useState(true);
+  // The detail panels of the month start closed; their title opens them.
+  const [showTransactions, setShowTransactions] = useState(false);
+  const [showRecurringFees, setShowRecurringFees] = useState(false);
+  const [showCategories, setShowCategories] = useState(false);
   // Transaction list: search (keyword or amount), category filter, sort.
   const [txQuery, setTxQuery] = useState("");
   const [txCatFilter, setTxCatFilter] = useState(""); // "" = all, "__none__" = uncategorized, else a category id
@@ -4603,10 +4606,13 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
         )}
       </section>
 
-      <div className="panel">
-        <div className="panel-title" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+      <div className={"panel" + (showCategories || editBudgets ? "" : " collapsed")}>
+        <div className="panel-title" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap", cursor: "pointer" }} onClick={() => setShowCategories((v) => !v)}>
           <span>{t("Par catégorie")}</span>
-          <button className="month-action" style={{ padding: "7px 12px", fontSize: 12 }} onClick={() => setEditBudgets((v) => !v)}>{t(editBudgets ? "✓ Terminé" : "✎ Modifier les budgets")}</button>
+          <span style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            <button className="month-action" style={{ padding: "7px 12px", fontSize: 12 }} onClick={(e) => { e.stopPropagation(); setShowCategories(true); setEditBudgets((v) => !v); }}>{t(editBudgets ? "✓ Terminé" : "✎ Modifier les budgets")}</button>
+            <span style={{ fontSize: 12, color: "var(--gold)" }}>{t(showCategories || editBudgets ? "Masquer ▲" : "Voir ▼")}</span>
+          </span>
         </div>
         {editBudgets ? (<div style={{ padding: "8px 12px 4px" }}><React.Fragment>
       <div className="table-wrap">
