@@ -5,13 +5,31 @@ Le dépôt est public : n'écrire ici aucun nom réel, e-mail ou IBAN.
 
 ## Dépenses et revenus
 
-- Une dépense, c'est de l'argent qui sort. Une rentrée d'argent, c'est un revenu.
-  Exemple : +150 € reçus et 140 € dépensés dans la même catégorie = 140 € de dépenses et 150 € de revenus.
-- Exception : dans les catégories où un remboursement annule une partie du coût (santé, assurance,
-  mutuelle…), le remboursement diminue la dépense. Réglable par catégorie (« Remboursements déduits
-  de la dépense ») et par ligne (badge ⇄). Une catégorie ne descend jamais sous 0 € ; le surplus est un revenu.
+- Une dépense, c'est de l'argent qui sort.
+- **Le seul revenu est le salaire** : la catégorie Salaire (Perso) et, dans le budget commun, le
+  versement de la paie de chaque membre sur le compte commun (« Revenus du foyer », voir plus bas).
+  Seule exception : les lignes classées à la main dans « Autres revenus ».
+- Toute autre rentrée dans une catégorie de dépense (remboursement, ami qui rembourse sa part,
+  avoir, mutuelle…) diminue la dépense de cette catégorie. Une catégorie ne descend jamais sous 0 € ;
+  le surplus n'est compté nulle part (ni dépense, ni revenu).
+  Exemple : +150 € reçus et 140 € dépensés dans la même catégorie = 0 € de dépenses, 0 € de revenus.
 - Les mouvements internes (entre les comptes des membres du foyer, ou entre eux) ne sont jamais
   des dépenses ni des revenus.
+
+## Argent qui arrive sur le compte commun
+
+- Le plus gros virement d'un membre vers le compte commun fait le jour de son salaire (de la veille
+  à 3 jours après, entre un quart et la totalité de ce salaire) est **le versement de sa paie** :
+  revenu du foyer (« Revenus du foyer », source « Versement de la paie »).
+- Tout autre virement venant d'un membre n'est pas un revenu :
+  - le même montant est sorti d'un compte épargne (relevé importé) 0 à 3 jours avant → **épargne −**
+    (retrait d'épargne) ;
+  - sinon → **virement interne** (neutre), soldé par sa contrepartie dans le budget perso du membre.
+- Ne s'applique qu'aux membres dont le budget perso est connu (le salaire y est), et à partir du
+  moment où tous les membres ont un salaire enregistré. L'argent d'un membre sans budget perso
+  reste un revenu du foyer.
+- Les lignes classées à la main ne sont pas modifiées (une seule exception : le reclassement unique
+  fait à l'introduction de la règle, à la demande des utilisateurs).
 
 ## Salaires
 

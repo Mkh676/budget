@@ -760,6 +760,8 @@ const EN = {
   "Chargement…": "Loading…",
   "Chargement du budget…": "Loading the budget…",
   "Réessayer": "Try again",
+  "Versement de la paie d'un membre sur le compte commun (le jour de son salaire)": "A member's pay put on the joint account (the day of their salary)",
+  "Seul le salaire est un revenu : l'argent reçu dans une catégorie de dépenses diminue sa dépense.": "Only salary is income: money received in a spending category reduces its spending.",
   "Dépensé hors loyer": "Spent excluding rent",
   "toutes catégories": "all categories",
   "sans « {c} » ({amt})": "without “{c}” ({amt})",
@@ -824,9 +826,6 @@ const EN = {
   "Supprimer {n} transaction(s) ?": "Delete {n} transaction(s)?",
   "{n} venant d'une banque seront gardées.": "{n} from a bank will be kept.",
   "Remboursements": "Refunds",
-  "Remboursements…": "Refunds…",
-  "⇄ Déduits de la dépense": "⇄ Taken off the spending",
-  "⇄ Comptés en revenu": "⇄ Counted as income",
   "Épargne ou virement interne": "Savings or internal transfer",
   "Épargne / virement…": "Savings / transfer…",
   "→ Épargne commune": "→ Shared savings",
@@ -857,13 +856,7 @@ const EN = {
   "Cliquer pour basculer entre « épargne » et « virement interne »": "Click to switch between “savings” and “internal transfer”",
   "Épargne commune": "Common savings",
   "Épargne · comptée dans le Foyer": "Savings · counted in the household",
-  "Coché : un remboursement dans cette catégorie (mutuelle, assurance…) diminue la dépense. Décoché : il compte comme un revenu.": "Checked: a refund in this category (health insurance, insurance…) reduces the spending. Unchecked: it counts as income.",
-  "Remboursements déduits de la dépense": "Refunds reduce the spending",
-  "Cliquer pour basculer entre « déduit de la dépense » et « compté en revenu »": "Click to switch between “reduces the spending” and “counts as income”",
   "↩ Déduit de la dépense": "↩ Reduces the spending",
-  "Compté en revenu": "Counted as income",
-  "Argent reçu dans une catégorie de dépenses (remboursement, part rendue…) : compté en revenu, il ne diminue pas les dépenses": "Money received in a spending category (refund, someone paying you back…): counted as income, it doesn't reduce spending",
-  "Remboursements et rentrées": "Refunds and money in",
   "revenus": "income",
   "dépenses": "spending",
   "Où est cet argent": "Where that money is",
@@ -1800,6 +1793,7 @@ const CATEGORY_SOURCE_LABELS = {
   keyword: "Devinée d'après le libellé — à vérifier",
   internal: "Virement entre vos comptes (nom d'un membre ou « virement depuis/vers ») — à vérifier",
   savings: "Mouvement d'épargne reconnu automatiquement (Livret A / LDD)",
+  salaryShare: "Versement de la paie d'un membre sur le compte commun (le jour de son salaire)",
 };
 const LABEL_NOISE_WORDS = new Set([
   "cb", "ref", "fact", "facture", "echeance", "vir", "virement", "sepa", "recu", "emis", "instantane", "le", "la", "les", "du", "de", "des", "at", "sa", "sas", "sarl",
@@ -1940,7 +1934,7 @@ function detectSavings(txsByMonth, categories, ctx) {
   const verdict = new Map();
   for (const [m, list] of Object.entries(txsByMonth || {})) {
     (list || []).forEach((tx, i) => {
-      if (tx.categorySource === "manual" || tx.recurring || tx.feeId) return;
+      if (tx.categorySource === "manual" || tx.categorySource === "salaryShare" || tx.recurring || tx.feeId) return;
       const l = normText(tx.label);
       if (/\btotal option system epargne\b/.test(l)) { verdict.set(m + "|" + i, { m, i, tx, v: saved }); return; }
       if (operationType(tx.label) === "card") {
@@ -1968,6 +1962,71 @@ function detectSavings(txsByMonth, categories, ctx) {
   return changed ? out : txsByMonth;
 }
 
+// ---------- Money arriving on the joint account from the members ----------
+// The household's only income is the members' pay. On the joint account, the biggest transfer from a
+// member made the day of their salary (from the day before to 3 days after, between a quarter of
+// the salary and the whole salary) is that pay: "Revenus du foyer". Any other money from the members' accounts isn't
+// income: taken out of one of their savings accounts (the same amount left a savings account 0 to 3
+// days before) it is savings (a withdrawal), otherwise an internal transfer.
+// ctx: { salaries: [{ d, amt, userId }], savings: [{ d, cents }], holders: [{ words, userId }],
+//        userIds: members whose budgets are known, memberLines: Set of "day|cents" of their lines }.
+// Only applies from the day every member has a salary on record (before that, the lines are left
+// as they are, apart from the savings withdrawals). Lines categorised by hand are never changed,
+// except once (opts.includeManual) when the rule was introduced, as the users asked.
+function classifyJointInflows(txsByMonth, categories, ctx, opts) {
+  const sp = specialCategories(categories || []);
+  if (!sp.salaire || !sp.transfer || !ctx) return txsByMonth;
+  const firsts = (ctx.userIds || []).map((u) => Math.min(...(ctx.salaries || []).filter((s) => s.userId === u).map((s) => s.d)));
+  const from = firsts.length && firsts.every(isFinite) ? Math.max(...firsts) - 1 : Infinity;
+  const cands = [];
+  for (const [m, list] of Object.entries(txsByMonth || {})) {
+    (list || []).forEach((tx, i) => {
+      const a = Number(tx.amount) || 0, d = dateToDayNumber(tx.date || "");
+      if (!(a < 0) || d === null || tx.recurring || tx.feeId || (tx.categorySource === "manual" && !(opts && opts.includeManual))) return;
+      const inSalary = tx.categoryId === sp.salaire.id;
+      if (!inSalary && !(tx.categoryId === sp.transfer.id && tx.saveAcct !== "ldd" && operationType(tx.label) === "transfer")) return;
+      const l = normText(tx.label);
+      const named = (ctx.holders || []).filter((h) => counterpartyHolder(l, [h.words]) >= 0).map((h) => h.userId);
+      cands.push({ m, i, tx, d, cents: Math.round(a * 100), inSalary, named, verdict: null });
+    });
+  }
+  // The pay: for each salary, in date order, the biggest transfer around it not taken yet.
+  for (const s of [...(ctx.salaries || [])].sort((x, y) => x.d - y.d)) {
+    const pool = cands.filter((c) => !c.verdict && c.d >= from && c.d >= s.d - 1 && c.d <= s.d + 3
+      && -c.cents >= s.amt * 25 && -c.cents <= s.amt * 100 + 50 && (!c.named.length || c.named.includes(s.userId)));
+    if (!pool.length) continue;
+    pool.reduce((x, y) => (y.cents < x.cents ? y : x)).verdict = "pay";
+  }
+  // The rest of what was counted as income: a savings withdrawal, or an internal transfer.
+  const used = new Set();
+  for (const c of cands) {
+    if (c.verdict || !c.inSalary) continue;
+    const k = (ctx.savings || []).findIndex((e, j) => !used.has(j) && e.cents === c.cents && e.d >= c.d - 3 && e.d <= c.d);
+    if (k >= 0 && sp.epargne) { used.add(k); c.verdict = "saved"; continue; }
+    // Internal only when it comes from a member whose budget is known: named in the label, or the
+    // other side found in their budget. Money from someone else (a member without a budget of their
+    // own, whose pay isn't known) stays the household's income.
+    const known = c.named.some((u) => (ctx.userIds || []).includes(u))
+      || sameBankDays(c.d).some((x) => ctx.memberLines && ctx.memberLines.has(x + "|" + -c.cents));
+    if (c.d >= from && known) c.verdict = "internal";
+  }
+  let changed = false;
+  const out = { ...txsByMonth };
+  for (const c of cands) {
+    let next = null;
+    if (c.verdict === "pay" && !(c.inSalary && c.tx.categorySource === "salaryShare")) next = { ...c.tx, categoryId: sp.salaire.id, categorySource: "salaryShare" };
+    else if (c.verdict === "saved") next = { ...c.tx, categoryId: sp.epargne.id, categorySource: "savings", saveAcct: "ldd" };
+    else if (c.verdict === "internal") next = { ...c.tx, categoryId: sp.transfer.id, categorySource: "internal", saveAcct: "int" };
+    if (!next) continue;
+    if (next.saveAcct === undefined) delete next.saveAcct;
+    if (c.verdict === "pay") delete next.saveAcct;
+    if (out[c.m] === txsByMonth[c.m]) out[c.m] = [...txsByMonth[c.m]];
+    out[c.m][c.i] = next;
+    changed = true;
+  }
+  return changed ? out : txsByMonth;
+}
+
 // ---------- Pay cycles (salary to salary) ----------
 const CYCLE_PREFIX = "cycle:";
 const isCycleId = (id) => typeof id === "string" && id.startsWith(CYCLE_PREFIX);
@@ -1975,7 +2034,9 @@ const dayToIso = (d) => new Date(d * 86400000).toISOString().slice(0, 10);
 const todayDayNumber = () => { const n = new Date(); return Math.floor(Date.UTC(n.getFullYear(), n.getMonth(), n.getDate()) / 86400000); };
 // Pay days: the dates salary lines arrive (money received in the salary category). Lines a few
 // days apart count as one pay day (the day of the biggest one); small extra payments are ignored.
-function salaryPaydays(txByMonth, salaryCatId) {
+function salaryPaydays(txByMonth, salaryCatId) { return salaryPayEvents(txByMonth, salaryCatId).map((x) => x.d); }
+// The same, with the amount of each pay ({ d, amt }).
+function salaryPayEvents(txByMonth, salaryCatId) {
   if (!salaryCatId) return [];
   const pts = [];
   for (const list of Object.values(txByMonth || {})) for (const x of list || []) {
@@ -1992,7 +2053,7 @@ function salaryPaydays(txByMonth, salaryCatId) {
   const tops = groups.map((g) => g.reduce((a, b) => (b.amt > a.amt ? b : a)));
   const amts = tops.map((x) => x.amt).sort((a, b) => a - b);
   const median = amts.length ? amts[Math.floor(amts.length / 2)] : 0;
-  return tops.filter((x) => x.amt >= median * 0.4).map((x) => x.d);
+  return tops.filter((x) => x.amt >= median * 0.4);
 }
 // One cycle per pay day, until the day before the next one. The last one ends at the
 // expected next pay day (the usual gap), or today if the salary is late.
@@ -2093,23 +2154,21 @@ function emptyBudgetDoc(lang, personal) {
 }
 
 // The categories that aren't spending: salary, other income, savings, transfer to the household.
-// Refunds. Money coming back under a spending category is income by default, except in
-// categories where a refund cancels part of the cost (health, insurance): there it reduces
-// the category's spending. Each category can be switched (netRefunds), and each line too (refundMode).
+// Refunds. The only income is the salary (plus the lines put in "Autres revenus" by hand): money
+// coming back under a spending category (a refund, a friend paying back, a credit note) reduces
+// that category's spending, never below 0; anything beyond is not counted.
 // Vacation sub-categories offered at first; their names can be changed (Vacances › Sous-catégories).
 const DEFAULT_TRIP_SUBS = [["sub_heb", "Hébergement"], ["sub_tra", "Transport (avion, train)"], ["sub_car", "Location voiture"], ["sub_food", "Alimentation / restaurants"], ["sub_act", "Activités"], ["sub_other", "Autre"]];
-const REFUND_NET_DEFAULT = /sant|assur|mutuel|medec|pharma/;
-function netsRefunds(cat) { return !!cat && (cat.netRefunds !== undefined ? !!cat.netRefunds : REFUND_NET_DEFAULT.test(normText(cat.name || ""))); }
-function lineNetsRefund(tx, cat) { return tx.refundMode ? tx.refundMode === "net" : netsRefunds(cat); }
-// Spending of one category from its lines: money out minus the refunds that reduce it (never
-// below 0); the other money in, and any refund larger than the spending, counts as income.
+function lineNetsRefund(tx, cat) { return !!cat; }
+// Spending of one category from its lines: money out minus the money that came back (never below 0).
+// Nothing here is income.
 function splitCategoryLines(lines, cat) {
-  let out = 0, net = 0, inc = 0;
+  let out = 0, back = 0;
   for (const tx of lines) {
     const a = Number(tx.amount) || 0;
-    if (a > 0) out += a; else if (a < 0) { if (lineNetsRefund(tx, cat)) net -= a; else inc -= a; }
+    if (a > 0) out += a; else if (a < 0) back -= a;
   }
-  return { spent: Math.max(0, out - net), income: inc + Math.max(0, net - out) };
+  return { spent: Math.max(0, out - back), income: 0 };
 }
 
 function specialCategories(cats) {
@@ -2653,11 +2712,12 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
   const [editTripBudgets, setEditTripBudgets] = useState(false);
   // Personal budgets of the household's members, read for the household's trips (their card spending counts too).
   const [memberDocs, setMemberDocs] = useState([]);
+  const [memberDocsReady, setMemberDocsReady] = useState(false);
   useEffect(() => {
     if (space.kind !== "household") return;
     let alive = true;
     sb.from("member_budget").select("user_id, data").eq("household_id", household.id).then(({ data }) => {
-      if (alive) setMemberDocs((data || []).map((r) => ({ userId: r.user_id, name: (members || []).find((m) => m.userId === r.user_id)?.name || r.data?.ownerName || "?", data: r.data || {} })));
+      if (alive) { setMemberDocs((data || []).map((r) => ({ userId: r.user_id, name: (members || []).find((m) => m.userId === r.user_id)?.name || r.data?.ownerName || "?", data: r.data || {} }))); setMemberDocsReady(true); }
     });
     return () => { alive = false; };
   }, [space.kind, household.id]);
@@ -2680,7 +2740,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
       if (error || !data || !data.data || typeof data.data !== "object") { setLoadFailed(true); return; }
       const doc = data.data;
       doc.months = doc.months || []; doc.categories = doc.categories || [];
-      docExtras.current = Object.fromEntries(["ownerName", "spaceName"].filter((k) => doc[k]).map((k) => [k, doc[k]]));
+      docExtras.current = Object.fromEntries(["ownerName", "spaceName", "jointRuleV1"].filter((k) => doc[k]).map((k) => [k, doc[k]]));
       // Drop data left behind by month tabs that no longer exist (tabs deleted
       // before deletion also removed their data), so it can't resurface or
       // interfere with imports. It's removed from storage on the next save.
@@ -2897,14 +2957,47 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
     const txs = detectSavings(d.data.transactions || {}, cats, { kind: "member", holders: holders.map((h) => h.words), bank: bankIndex });
     return Object.values(txs).flat().filter((x) => x && x.categoryId === tr.id && x.saveAcct === "ldd");
   }), [space.kind, memberDocs, holders, bankIndex]);
+  // Household: the members' lines (day|cents), where the other side of a transfer to the joint account shows.
+  const memberLineIndex = useMemo(() => {
+    const idx = new Set();
+    for (const md of memberDocs) for (const list of Object.values(md.data.transactions || {})) for (const x of list || []) {
+      const d = dateToDayNumber(x.date || "");
+      if (d !== null) idx.add(d + "|" + Math.round((Number(x.amount) || 0) * 100));
+    }
+    return idx;
+  }, [memberDocs]);
+  // Household: what the members' salaries and savings statements say about the money arriving on
+  // the joint account (see classifyJointInflows). Waits for the members' budgets.
+  const jointCtx = useMemo(() => {
+    // Also waits for the account holders, so the one-off pass sees who sent each transfer.
+    if (space.kind !== "household" || !memberDocsReady || !holders.length) return null;
+    const salaries = [], savings = [];
+    const addSavings = (accs) => Object.values(accs || {}).forEach((acc) => (acc.entries || []).forEach((e) => {
+      const d = dateToDayNumber(e.date || "");
+      if (d !== null) savings.push({ d, cents: Math.round((Number(e.amount) || 0) * 100) });
+    }));
+    addSavings(savingsAccounts);
+    for (const md of memberDocs) {
+      const sal = specialCategories(md.data.categories || []).salaire;
+      salaryPayEvents(md.data.transactions || {}, sal?.id).forEach((x) => salaries.push({ ...x, userId: md.userId }));
+      addSavings(md.data.savingsAccounts);
+    }
+    return { salaries, savings, holders, userIds: memberDocs.map((md) => md.userId), memberLines: memberLineIndex };
+  }, [space.kind, memberDocsReady, memberDocs, savingsAccounts, holders, memberLineIndex]);
   useEffect(() => {
     if (!loaded) return;
     let next = detectSavings(transactions, rawCategories, savingsCtx);
     const sp = specialCategories(rawCategories);
     next = fillInternalTransfers(next, rawCategories, isInternalTransfer,
       (x) => (space.kind === "household" && Number(x.amount) < 0 ? sp.salaire?.id : sp.transfer?.id) || "");
+    if (jointCtx) {
+      // Once: the lines classified by hand before the rule existed are sorted too.
+      const first = !docExtras.current.jointRuleV1;
+      next = classifyJointInflows(next, rawCategories, jointCtx, { includeManual: first });
+      if (first) docExtras.current = { ...docExtras.current, jointRuleV1: true };
+    }
     if (next !== transactions) setTransactions(next);
-  }, [transactions, rawCategories, savingsCtx, loaded, holders]);
+  }, [transactions, rawCategories, savingsCtx, loaded, holders, jointCtx]);
   // One click on a savings badge switches the line between saved and internal transfer.
   const toggleSavingsLine = (m, tx) => {
     if (!transferCat || (space.kind === "household" && !epargneCat)) return;
@@ -2972,14 +3065,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
   // Épargne transactions are money moved out to savings (positive app-amount) — add as-is.
   const epargneFromTransactions = (m) => (epargneCat ? categoryTotal(m, epargneCat.id) : 0);
 
-  const receivedInSpending = (m) => expenseCategories.reduce((s, c) => s + categorySplit(m, c.id).income, 0);
-  // Switch one incoming line between "reduces the spending" and "counts as income".
-  const toggleRefundLine = (m, tx, cat) => {
-    const mode = lineNetsRefund(tx, cat) ? "income" : "net";
-    const real = txMonth(m, tx.id);
-    setTransactions((all) => ({ ...all, [real]: (all[real] || []).map((x) => x.id === tx.id ? { ...x, refundMode: mode === (netsRefunds(cat) ? "net" : "income") ? undefined : mode } : x) }));
-  };
-  const monthIncome = (m) => (income[realMonth(m)] || []).reduce((s, l) => s + (Number(l.amount) || 0), 0) + salaryFromTransactions(m) + otherIncomeFromTransactions(m) + receivedInSpending(m);
+  const monthIncome = (m) => (income[realMonth(m)] || []).reduce((s, l) => s + (Number(l.amount) || 0), 0) + salaryFromTransactions(m) + otherIncomeFromTransactions(m);
   // All savings count in the household: the members' transfers to their savings accounts too.
   const inPeriod = (m, date) => {
     if (isCycleId(m)) { const c = cycles.find((x) => x.id === m), d = dateToDayNumber(date || ""); return !!c && d !== null && d >= c.start && d <= c.end; }
@@ -3011,6 +3097,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
       const d = dateToDayNumber(tx.date);
       if (d === null) return true;
       const days = sameBankDays(d);
+      if (days.some((x) => memberLineIndex.has(x + "|" + -cents(tx)))) return false;
       return !lines.some((o) => o !== tx && cents(o) === -cents(tx) && days.includes(dateToDayNumber(o.date)));
     });
     return { n: lines.length, unsettled, gap: unsettled.reduce((s, t) => s + (Number(t.amount) || 0), 0) };
@@ -3937,12 +4024,6 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
       return next;
     });
   };
-  const bulkRefund = (m, ids, mode) => bulkEdit(m, ids, (x) => {
-    if (!(Number(x.amount) < 0)) return x;
-    const cat = categories.find((c) => c.id === x.categoryId);
-    const { refundMode, ...rest } = x;
-    return mode === (netsRefunds(cat) ? "net" : "income") ? rest : { ...rest, refundMode: mode };
-  });
   const bulkSavings = (m, ids, toSaved) => {
     if (!transferCat || (toSaved && space.kind === "household" && !epargneCat)) return;
     const cat = toSaved && space.kind === "household" ? epargneCat.id : transferCat.id;
@@ -5336,10 +5417,6 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
                   </td>
                   <td>
                     <input type="text" value={c.name} onChange={(e) => renameCategory(c.id, e.target.value)} />
-                    <label style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 11, color: "var(--ink-soft)", marginTop: 3, cursor: "pointer" }} title={t("Coché : un remboursement dans cette catégorie (mutuelle, assurance…) diminue la dépense. Décoché : il compte comme un revenu.")}>
-                      <input type="checkbox" style={{ width: "auto", margin: 0 }} checked={netsRefunds(c)} onChange={(e) => setCategories((cs) => cs.map((x) => (x.id === c.id ? { ...x, netRefunds: e.target.checked } : x)))} />
-                      {t("Remboursements déduits de la dépense")}
-                    </label>
                     {budgetPage && (
                       <select className="cat-group-select" aria-label={t("Groupe")} value={c.group || ""} onChange={(e) => setCategoryGroup(c.id, e.target.value)}>
                         <option value="">{t("Sans groupe")}</option>
@@ -5450,16 +5527,6 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
                       <span className="money-amt">{fmt(otherIncomeFromTransactions(viewId))}</span>
                     </button>
                     {openAutoDetails.other && renderAutoDetails(otherIncomeCat.id, -1)}
-                  </React.Fragment>
-                )}
-                {receivedInSpending(viewId) > 0.004 && (
-                  <React.Fragment>
-                    <button type="button" className="money-line auto" onClick={() => setOpenAutoDetails((o) => ({ ...o, received: !o.received }))}
-                      title={t("Argent reçu dans une catégorie de dépenses (remboursement, part rendue…) : compté en revenu, il ne diminue pas les dépenses")}>
-                      <span>{openAutoDetails.received ? "▾" : "▸"} {t("Remboursements et rentrées")} <span className="money-meta">· {t("auto")}</span></span>
-                      <span className="money-amt">{fmt(receivedInSpending(viewId))}</span>
-                    </button>
-                    {openAutoDetails.received && renderAutoDetails("__received__", -1)}
                   </React.Fragment>
                 )}
                 {shownIncome.map((l) => (
@@ -5682,11 +5749,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
                             </button>
                           )}
                           {cat && Number(tx.amount) < 0 && expenseCategories.some((c) => c.id === cat.id) && (
-                            <button type="button" className="tx-badge sav" disabled={selectMode}
-                              title={t("Cliquer pour basculer entre « déduit de la dépense » et « compté en revenu »")}
-                              onClick={() => toggleRefundLine(txListId, tx, cat)}>
-                              {t(lineNetsRefund(tx, cat) ? "↩ Déduit de la dépense" : "Compté en revenu")} ⇄
-                            </button>
+                            <span className="tx-badge info" title={t("Seul le salaire est un revenu : l'argent reçu dans une catégorie de dépenses diminue sa dépense.")}>{t("↩ Déduit de la dépense")}</span>
                           )}
                           {toCheck(tx) && !selectMode && (
                             <button type="button" className="tx-badge warn" title={t("La catégorie sera retenue pour ce marchand")} onClick={() => updateTransactionCategory(txListId, tx.id, tx.categoryId)}>{t("Devinée · confirmer ✓")}</button>
@@ -5846,12 +5909,6 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
                           <option value="">{t("Mettre dans la catégorie…")}</option>
                           {categories.map((c) => (<option key={c.id} value={c.id}>{c.name}</option>))}
                           <option value="__new__">{t("+ Nouvelle catégorie…")}</option>
-                        </select>
-                        <select className="tx-select" aria-label={t("Remboursements")} value="" disabled={!ids.length}
-                          onChange={(e) => { if (e.target.value) { bulkRefund(txListId, ids, e.target.value); setSelectedTx({}); } }}>
-                          <option value="">{t("Remboursements…")}</option>
-                          <option value="net">{t("⇄ Déduits de la dépense")}</option>
-                          <option value="income">{t("⇄ Comptés en revenu")}</option>
                         </select>
                         {transferCat && (space.kind !== "household" || epargneCat) && (
                           <select className="tx-select" aria-label={t("Épargne ou virement interne")} value="" disabled={!ids.length}
