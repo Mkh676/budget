@@ -254,6 +254,10 @@
   .hero-big.neg { color: var(--red); }
   .hero-label { font-size: 12px; color: var(--ink-soft); }
   .hero-num { font-family: var(--font-mono); font-size: 22px; font-weight: 600; }
+  /* Dépenses summary band: Reste, Dépensé and Dépensé hors loyer side by side, the details below. */
+  .hero-trio { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; padding-bottom: 20px; border-bottom: 1px solid var(--rule); }
+  .hero-fig { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .hero:has(.hero-trio) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); }
   .bar-track { height: 10px; border-radius: 99px; background: var(--track); overflow: hidden; }
   .hero .bar-track { background: rgba(27,30,33,0.10); }
   .bar-fill { height: 100%; border-radius: 99px; background: var(--green); }
@@ -676,6 +680,8 @@
     .month-bar:has(.period-toggle) select[aria-label] { flex: 1 1 0; font-size: 17px; }
     .month-bar .month-action.primary { display: none; }
   }
+  .hero-trio .hero-big { font-size: 48px; }
+  @media (max-width: 720px) { .hero-trio { grid-template-columns: 1fr 1fr; gap: 14px; } .hero-trio > :first-child { grid-column: 1 / -1; } .hero-trio .hero-big { font-size: 30px; } .hero-trio > :first-child .hero-big { font-size: 46px; } }
 </style>
 </head>
 <body>
@@ -754,6 +760,9 @@ const EN = {
   "Chargement…": "Loading…",
   "Chargement du budget…": "Loading the budget…",
   "Réessayer": "Try again",
+  "Dépensé hors loyer": "Spent excluding rent",
+  "toutes catégories": "all categories",
+  "sans « {c} » ({amt})": "without “{c}” ({amt})",
   "(dont espèces {x})": "(incl. cash {x})",
   "montant €": "amount €",
   "ou": "or",
@@ -4309,6 +4318,8 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
   const curActualTotal = monthActualTotal(viewId);
   // Month over budget: the categories that went over, biggest first (shown as small tags in the summary band).
   const overBudget = monthBudgetTotal > 0 && curActualTotal - monthBudgetTotal >= 0.5;
+  // The rent category (id "loyer"): the summary band also shows the spending without it.
+  const curRentRow = catRows.find((c) => c.id === "loyer") || null;
   const overTop = overBudget ? catRows.filter((c) => c.state === "over").sort((a, b) => (b.spent - b.budget) - (a.spent - a.budget)).slice(0, 3) : [];
   // Jump to the transaction list, filtered on a category (and a transaction open).
   const showInTransactions = (filter, txId) => {
@@ -5183,10 +5194,24 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
 
       {view === "depenses" && (<React.Fragment>
       <section className="hero" aria-label={t("Résumé de {m}", { m: curMonthLabel })}>
-        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          <span className="hero-kicker">{t(inCycle ? "Reste à la prochaine paie" : "Reste à la fin du mois")}</span>
-          <span className={"hero-big" + (curRestant < 0 ? " neg" : "")}>{fmt(Math.round(curRestant))}</span>
-          <span className="hero-label">{t(transferCat && monthTransferred(viewId) !== 0 ? "revenus − dépenses − épargne ± virements internes" : "revenus − dépenses − épargne")}</span>
+        <div className="hero-trio">
+          <div className="hero-fig">
+            <span className="hero-kicker">{t(inCycle ? "Reste à la prochaine paie" : "Reste à la fin du mois")}</span>
+            <span className={"hero-big" + (curRestant < 0 ? " neg" : "")}>{fmt(Math.round(curRestant))}</span>
+            <span className="hero-label">{t(transferCat && monthTransferred(viewId) !== 0 ? "revenus − dépenses − épargne ± virements internes" : "revenus − dépenses − épargne")}</span>
+          </div>
+          <div className="hero-fig hero-spent">
+            <span className="hero-kicker">{t("Dépensé")}</span>
+            <span className="hero-big">{fmt(Math.round(curActualTotal))}</span>
+            <span className="hero-label">{t("toutes catégories")}</span>
+          </div>
+          {curRentRow && (
+            <div className="hero-fig hero-norent">
+              <span className="hero-kicker">{t("Dépensé hors loyer")}</span>
+              <span className="hero-big">{fmt(Math.round(curActualTotal - curRentRow.spent))}</span>
+              <span className="hero-label">{t("sans « {c} » ({amt})", { c: curRentRow.name, amt: fmt(Math.round(curRentRow.spent)) })}</span>
+            </div>
+          )}
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           <div><div className="hero-label">{t("Revenus")}</div><div className="hero-num">{fmt(Math.round(curIncomeTotal))}</div></div>
