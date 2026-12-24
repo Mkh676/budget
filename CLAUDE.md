@@ -33,11 +33,16 @@ Le dépôt est public : n'écrire ici aucun nom réel, e-mail ou IBAN.
 
 ## Salaires
 
-- Un salaire reçu le mois M compte dans les revenus du mois **M+1** (affichage « Mois » et Total).
-  Les dépenses restent dans leur mois. Concerne la catégorie Salaire (Perso) et « Revenus du foyer »
-  (budget commun). La ligne reste dans la liste de son mois, avec le badge « → compté en … ».
-- Exception : tant que le mois précédent n'a aucune opération importée (ex. janvier 2026 sans
-  décembre 2025), le mois prend son propre salaire en attendant.
+- Les salaires sont versés en fin de mois, parfois en retard. Un salaire couvre les dépenses du mois
+  **pour lequel il est versé** : reçu du 11 à la fin du mois M → mois M ; reçu du 1er au 10 du mois M
+  → mois **M−1** (paie arrivée en retard). Concerne la catégorie Salaire (Perso) et « Revenus du foyer »
+  (budget commun), dans l'affichage « Mois », l'année et le Total. Les dépenses restent dans leur mois.
+  Une ligne comptée dans un autre mois que sa date reste dans la liste de son mois, avec le badge
+  « ← compté en … ».
+- **En attendant la paie** (mois en cours seulement) : tant que le salaire du mois n'est pas arrivé, le
+  « Reste » compte à sa place celui du mois précédent, source par source (employeur, ou membre qui
+  verse sa paie), marqué « estimé ». Les revenus affichés, l'« Épargné » et le Total ne comptent que
+  les vrais salaires.
 - L'affichage « Paie à paie » n'est pas concerné.
 
 ## Virements nommant un membre du foyer
