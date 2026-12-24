@@ -170,7 +170,26 @@ const syncAccount = async (acc: any) => {
       .upsert(withParty.slice(i, i + 200), { onConflict: "account_id,tx_key" });
     if (error) throw new Error("save counterparty: " + error.message);
   }
-  await admin.from("bank_accounts").update({ synced_until: today(), details_backfilled: true }).eq("id", acc.id);
+  // The account's balance as the bank gives it (booked balance first, as the lines above are booked
+  // ones). A bank that refuses it doesn't stop the sync.
+  const upd: Record<string, unknown> = { synced_until: today(), details_backfilled: true };
+  try {
+    const r = await eb("GET", `/accounts/${encodeURIComponent(acc.uid)}/balances`);
+    const list: any[] = r.balances || [];
+    const order = ["CLBD", "ITBD", "XPCD", "CLAV", "ITAV", "OTHR"];
+    const rank = (x: any) => { const i = order.indexOf(x.balance_type); return i < 0 ? 99 : i; };
+    const pick = [...list].sort((x, y) => rank(x) - rank(y))[0];
+    const amt = parseFloat(pick?.balance_amount?.amount ?? "NaN");
+    if (isFinite(amt)) {
+      upd.balance = Math.round(amt * 100) / 100;
+      upd.balance_type = pick.balance_type || null;
+      upd.balance_date = pick.reference_date || pick.last_change_date_time?.slice(0, 10) || today();
+      upd.balance_at = new Date().toISOString();
+    }
+  } catch (e) {
+    note = (note ? note + "; " : "") + "balance: " + String((e as Error).message || e).slice(0, 120);
+  }
+  await admin.from("bank_accounts").update(upd).eq("id", acc.id);
   return { fetched: rows.length, added, note };
 };
 

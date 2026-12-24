@@ -400,7 +400,7 @@
     .section-nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; border-radius: 0; background: var(--paper); border-top: 1px solid var(--rule); padding: 6px 8px calc(8px + env(safe-area-inset-bottom, 0px)); justify-content: space-around; }
     .section-nav button { flex-direction: column; gap: 2px; font-size: 11px; padding: 6px 10px; min-height: 48px; border-radius: 12px; }
     .section-nav svg { display: block; }
-    .section-nav button { padding: 6px 1px; min-width: 0; flex: 1 1 0; font-size: 10px; letter-spacing: -0.2px; }
+    .section-nav button { padding: 6px 1px; min-width: 0; flex: 1 1 auto; font-size: 9.5px; letter-spacing: -0.3px; white-space: nowrap; }
     .tx-bulk select { flex: 1 1 40%; min-width: 0; }
     .hero { grid-template-columns: 1fr 1fr; padding: 22px; gap: 18px; }
     .hero > :first-child { grid-column: 1 / -1; }
@@ -682,6 +682,22 @@
   }
   .hero-trio .hero-big { font-size: 48px; }
   @media (max-width: 720px) { .hero-trio { grid-template-columns: 1fr 1fr; gap: 14px; } .hero-trio > :first-child { grid-column: 1 / -1; } .hero-trio .hero-big { font-size: 30px; } .hero-trio > :first-child .hero-big { font-size: 46px; } }
+  .comptes-hero { max-width: 1080px; }
+  .hero-num.neg, .comptes-amt.neg { color: var(--red); }
+  .comptes-note { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-bottom: 14px; font-size: 14px; padding: 12px 18px; }
+  .comptes-note .btn-link { margin-top: 0; }
+  .comptes-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+  .comptes-card { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 16px 20px; max-width: none; }
+  .comptes-title { font-weight: 700; font-size: 16px; margin-bottom: 6px; }
+  .comptes-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--rule); font: inherit; color: inherit; background: none; border-left: 0; border-right: 0; border-top: 0; width: 100%; text-align: left; }
+  .comptes-name { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+  .comptes-meta { font-size: 12px; color: var(--ink-soft); }
+  .comptes-amt { font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 600; }
+  .comptes-sum { font-weight: 600; }
+  button.comptes-fees { cursor: pointer; color: var(--ink-soft); font-size: 14px; }
+  button.comptes-fees:disabled { cursor: default; }
+  .comptes-sub { font-size: 13px; color: var(--ink-soft); padding-left: 14px; }
+  .comptes-left { border-bottom: 0; font-weight: 700; font-size: 16px; padding-top: 10px; }
 </style>
 </head>
 <body>
@@ -760,6 +776,20 @@ const EN = {
   "Chargement…": "Loading…",
   "Chargement du budget…": "Loading the budget…",
   "Réessayer": "Try again",
+  "Comptes": "Accounts",
+  "Comptes courants": "Current accounts",
+  "Compte commun": "Joint account",
+  "Sur les comptes courants": "On the current accounts",
+  "Soldes donnés par vos banques à la dernière synchronisation": "Balances given by your banks at the last sync",
+  "Reste après les prélèvements prévus": "Left after the planned debits",
+  "Sur les livrets": "In savings accounts",
+  "Le solde de certains comptes n'est pas encore arrivé : il sera lu à la prochaine synchronisation.": "Some balances haven't arrived yet: they will be read at the next sync.",
+  "au {d}": "on {d}",
+  "solde pas encore reçu": "balance not received yet",
+  "Prélèvements prévus d'ici la paie du {d}": "Planned debits until the pay of {d}",
+  "Prélèvements prévus (prochaine paie inconnue)": "Planned debits (next pay unknown)",
+  "Reste avant la prochaine paie": "Left before the next pay",
+  "Les prélèvements prévus sont les charges récurrentes de chaque budget pas encore passées. Les cartes bancaires ne sont pas des comptes : elles n'apparaissent pas ici.": "Planned debits are each budget's recurring charges not taken yet. Bank cards aren't accounts: they don't show here.",
   "Versement de la paie d'un membre sur le compte commun (le jour de son salaire)": "A member's pay put on the joint account (the day of their salary)",
   "Seul le salaire est un revenu : l'argent reçu dans une catégorie de dépenses diminue sa dépense.": "Only salary is income: money received in a spending category reduces its spending.",
   "Dépensé hors loyer": "Spent excluding rent",
@@ -2122,7 +2152,7 @@ function monthSortKey(m) { return (m.date && m.date.slice(0, 7)) || monthLabelTo
 // The month tab for today (local time). If it doesn't exist yet, the latest month before today.
 // "#depenses/<monthId>" -> { view: "depenses", key: monthId }; anything else -> home.
 function readPlaceFromUrl() {
-  const m = window.location.hash.match(/^#(accueil|depenses|transactions|budget|epargne|vacances|banques)(?:\/(.+))?$/);
+  const m = window.location.hash.match(/^#(accueil|depenses|transactions|budget|epargne|vacances|comptes|banques)(?:\/(.+))?$/);
   if (!m) return { view: "home", key: null };
   return { view: m[1] === "accueil" ? "home" : m[1], key: m[2] ? decodeURIComponent(m[2]) : null };
 }
@@ -2837,6 +2867,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
       : view === "epargne" ? "#epargne" + (selectedAccount ? "/" + encodeURIComponent(selectedAccount) : "")
       : view === "vacances" ? "#vacances" + (selectedTrip ? "/" + encodeURIComponent(selectedTrip) : "")
       : view === "banques" ? "#banques"
+      : view === "comptes" ? "#comptes"
       : "#accueil";
     if (window.location.hash !== place) window.history.replaceState(null, "", window.location.pathname + window.location.search + place);
   }, [loaded, view, selectedMonth, selectedAccount, selectedTrip]);
@@ -4568,6 +4599,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
             <button className={view === "vacances" ? "active" : ""} onClick={() => setView("vacances")}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"></rect><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"></path><path d="M3 13h18"></path></svg>{t("Vacances")}</button>
             <button className={"nav-sub" + (view === "vacances" && selectedTrip === "__subs__" ? " active" : "")} onClick={() => { setView("vacances"); setSelectedTrip("__subs__"); }}>{t("Sous-catégories")}</button>
             <button className={view === "epargne" ? "active" : ""} onClick={() => setView("epargne")}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"></path></svg>{t("Épargne")}</button>
+            <button className={view === "comptes" ? "active" : ""} onClick={() => setView("comptes")}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="13" rx="2"></rect><path d="M2 10h20"></path><path d="M16 15h2"></path></svg>{t("Comptes")}</button>
             <button className={view === "banques" ? "active" : ""} onClick={() => setView("banques")}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 10 12 4l9 6"></path><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8"></path><path d="M3 20h18"></path></svg>{t("Banques")}</button>
           </nav>
           <div className="appbar-actions">
@@ -4770,6 +4802,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
         </React.Fragment>);
       })()}
 
+      {view === "comptes" && <ComptesPanel household={household} members={members || []} onBanks={() => setView("banques")} />}
       {view === "banques" && <BanksPanel household={household} members={members || []} notice={bankNotice} onSynced={ingestBankTransactions} />}
 
       {view === "vacances" && (() => {
@@ -6110,6 +6143,141 @@ async function bankCall(body) {
   return data;
 }
 const MAIN_BANKS = ["Boursorama Banque", "LCL"];
+// ---------- Current accounts: balance and what is left until the next pay ----------
+// Next pay day (day number) after `today`, from the pay days on record: the last one plus the usual
+// gap between two pays (the median, 30 days when unknown). Null without any pay on record.
+function nextPayDay(paydays, today) {
+  const ds = [...(paydays || [])].filter((d) => d !== null && isFinite(d)).sort((a, b) => a - b);
+  if (!ds.length) return null;
+  const gaps = ds.slice(1).map((d, i) => d - ds[i]).filter((g) => g >= 20 && g <= 40).sort((a, b) => a - b);
+  const gap = gaps.length ? gaps[Math.floor(gaps.length / 2)] : 30;
+  let next = ds.filter((d) => d <= today).pop();
+  if (next === undefined) return ds.find((d) => d > today);
+  while (next <= today) next += gap;
+  return next;
+}
+// Recurring fees still to be taken after `today` and up to the pay day `until` (included):
+// [{ fee, day }]. A fee already taken (a line with its id, or of its category, money out, in the
+// 25 days before its due date and not after today) is left out.
+function feesUntil(fees, txsByMonth, today, until) {
+  if (until === null || until === undefined) return [];
+  const lines = Object.values(txsByMonth || {}).flat().filter((x) => x && Number(x.amount) > 0)
+    .map((x) => ({ x, d: dateToDayNumber(x.date || "") })).filter((o) => o.d !== null);
+  const out = [];
+  for (const f of fees || []) {
+    const dom = Number(f.dayOfMonth) || 1;
+    for (let d = today + 1; d <= until; d++) {
+      const x = new Date(d * 86400000);
+      const last = new Date(Date.UTC(x.getUTCFullYear(), x.getUTCMonth() + 1, 0)).getUTCDate();
+      if (x.getUTCDate() !== Math.min(dom, last)) continue;
+      const paid = lines.some((o) => o.d <= today && o.d >= d - 25 && (o.x.feeId === f.id || (f.categoryId && o.x.categoryId === f.categoryId)));
+      if (!paid) out.push({ fee: f, day: d });
+    }
+  }
+  return out.sort((a, b) => a.day - b.day);
+}
+
+function ComptesPanel({ household, members, onBanks }) {
+  const [accounts, setAccounts] = useState(null);
+  const [docs, setDocs] = useState({ household: null, members: [] });
+  const [open, setOpen] = useState({});
+  useEffect(() => {
+    let alive = true;
+    Promise.all([
+      sb.from("bank_accounts").select("id, link_id, name, iban_tail, target, target_user_id, balance, balance_date, balance_at").eq("household_id", household.id).order("created_at"),
+      sb.from("bank_links").select("id, aspsp_name").eq("household_id", household.id),
+      sb.from("household_budget").select("data").eq("household_id", household.id).maybeSingle(),
+      sb.from("member_budget").select("user_id, data").eq("household_id", household.id),
+    ]).then(([a, l, h, m]) => {
+      if (!alive) return;
+      const banks = Object.fromEntries((l.data || []).map((x) => [x.id, x.aspsp_name]));
+      setAccounts((a.data || []).filter((x) => x.target === "household" || x.target === "member").map((x) => ({ ...x, bank: banks[x.link_id] || "" })));
+      setDocs({ household: (h.data && h.data.data) || null, members: (m.data || []).map((r) => ({ userId: r.user_id, data: r.data || {} })) });
+    });
+    return () => { alive = false; };
+  }, [household.id]);
+  if (!accounts) return <div className="panel" style={{ maxWidth: 1080, margin: "0 auto" }}>{t("Chargement…")}</div>;
+
+  const today = todayDayNumber();
+  const nameOf = (userId) => (members.find((x) => x.userId === userId) || {}).name || "?";
+  const fmtDay = (d) => d === null || d === undefined ? "—" : new Date(d * 86400000).toLocaleDateString(LANG === "en" ? "en-GB" : "fr-FR", { day: "numeric", month: "short", timeZone: "UTC" });
+  const paysOf = (doc) => salaryPaydays((doc && doc.transactions) || {}, specialCategories((doc && doc.categories) || []).salaire?.id);
+  const memberPays = (userId) => paysOf((docs.members.find((d) => d.userId === userId) || {}).data);
+  // The household is paid when its members are: its next pay is the first of theirs.
+  const groups = [{ key: "household", title: t("Compte commun"), doc: docs.household,
+      next: (() => { const ns = docs.members.map((d) => nextPayDay(paysOf(d.data), today)).filter((d) => d !== null); return ns.length ? Math.min(...ns) : null; })() }]
+    .concat([...new Set(accounts.filter((x) => x.target === "member").map((x) => x.target_user_id))].map((u) => {
+      const d = docs.members.find((x) => x.userId === u);
+      return { key: u, title: nameOf(u), doc: d ? d.data : null, next: nextPayDay(memberPays(u), today) };
+    }))
+    .map((g) => {
+      const accs = accounts.filter((x) => (g.key === "household" ? x.target === "household" : x.target === "member" && x.target_user_id === g.key));
+      const known = accs.filter((x) => x.balance !== null && x.balance !== undefined);
+      const total = known.reduce((s2, x) => s2 + Number(x.balance), 0);
+      const fees = g.doc ? feesUntil(g.doc.recurringFees, g.doc.transactions, today, g.next) : [];
+      const feesTotal = fees.reduce((s2, f) => s2 + (Number(f.fee.amount) || 0), 0);
+      return { ...g, accs, known, total, fees, feesTotal };
+    }).filter((g) => g.accs.length);
+  const all = groups.reduce((s2, g) => s2 + g.total, 0);
+  const allLeft = groups.reduce((s2, g) => s2 + g.total - g.feesTotal, 0);
+  const missing = accounts.some((x) => x.balance === null || x.balance === undefined);
+  const savingsTotal = [docs.household, ...docs.members.map((d) => d.data)].filter(Boolean)
+    .reduce((s2, d) => s2 + Object.values(d.savingsAccounts || {}).reduce((s3, acc) => s3 + (Number(latestSavingsBalance(acc)) || 0), 0), 0);
+
+  return (
+    <div style={{ maxWidth: 1080, margin: "0 auto" }}>
+      <section className="hero comptes-hero" aria-label={t("Comptes courants")}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          <span className="hero-kicker">{t("Sur les comptes courants")}</span>
+          <span className={"hero-big" + (all < 0 ? " neg" : "")}>{fmt(Math.round(all))}</span>
+          <span className="hero-label">{t("Soldes donnés par vos banques à la dernière synchronisation")}</span>
+        </div>
+        <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          <div><div className="hero-label">{t("Reste après les prélèvements prévus")}</div><div className={"hero-num" + (allLeft < 0 ? " neg" : "")}>{fmt(Math.round(allLeft))}</div></div>
+          {savingsTotal > 0 && <div><div className="hero-label">{t("Sur les livrets")}</div><div className="hero-num">{fmt(Math.round(savingsTotal))}</div></div>}
+        </div>
+      </section>
+      {missing && (
+        <div className="panel comptes-note">
+          {t("Le solde de certains comptes n'est pas encore arrivé : il sera lu à la prochaine synchronisation.")}
+          <button type="button" className="btn-link" onClick={onBanks}>{t("↻ Banques")}</button>
+        </div>
+      )}
+      <div className="comptes-grid">
+        {groups.map((g) => (
+          <div key={g.key} className="panel comptes-card">
+            <div className="comptes-title">{g.title}</div>
+            {g.accs.map((x) => (
+              <div key={x.id} className="comptes-row">
+                <span className="comptes-name">
+                  <span>{x.bank ? x.bank + " · " : ""}{x.name}{x.iban_tail ? " ··" + x.iban_tail : ""}</span>
+                  <span className="comptes-meta">{x.balance_date ? t("au {d}", { d: fmtDay(dateToDayNumber(x.balance_date)) }) : t("solde pas encore reçu")}</span>
+                </span>
+                <span className={"comptes-amt" + (Number(x.balance) < 0 ? " neg" : "")}>{x.balance === null || x.balance === undefined ? "—" : fmtCents(Number(x.balance))}</span>
+              </div>
+            ))}
+            {g.accs.length > 1 && (
+              <div className="comptes-row comptes-sum"><span>{t("Total")}</span><span className="comptes-amt">{fmtCents(g.total)}</span></div>
+            )}
+            <button type="button" className="comptes-row comptes-fees" onClick={() => setOpen((o) => ({ ...o, [g.key]: !o[g.key] }))} disabled={!g.fees.length}>
+              <span>{g.fees.length ? (open[g.key] ? "▾ " : "▸ ") : ""}{g.next !== null ? t("Prélèvements prévus d'ici la paie du {d}", { d: fmtDay(g.next) }) : t("Prélèvements prévus (prochaine paie inconnue)")}</span>
+              <span className="comptes-amt">{g.feesTotal ? "−" + fmtCents(g.feesTotal) : "0 €"}</span>
+            </button>
+            {open[g.key] && g.fees.map((f, i) => (
+              <div key={i} className="comptes-row comptes-sub"><span>{fmtDay(f.day)} · {f.fee.label}</span><span className="comptes-amt">−{fmtCents(Number(f.fee.amount) || 0)}</span></div>
+            ))}
+            <div className="comptes-row comptes-left">
+              <span>{t("Reste avant la prochaine paie")}</span>
+              <span className={"comptes-amt" + (g.total - g.feesTotal < 0 ? " neg" : "")}>{fmtCents(g.total - g.feesTotal)}</span>
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="import-hint" style={{ padding: "10px 4px" }}>{t("Les prélèvements prévus sont les charges récurrentes de chaque budget pas encore passées. Les cartes bancaires ne sont pas des comptes : elles n'apparaissent pas ici.")}</div>
+    </div>
+  );
+}
+
 function BanksPanel({ household, members, notice, onSynced }) {
   const [links, setLinks] = useState(null);
   const [accounts, setAccounts] = useState([]);
