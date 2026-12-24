@@ -1832,6 +1832,43 @@ function fillFromRules(txsByMonth, rules, categories) {
   return changed ? out : txsByMonth;
 }
 
+// ---------- The same bank operation sent twice ----------
+// Some banks send an operation twice: first without a bank reference and with a short label (key
+// "h:…"), then again with its reference and the full label ("ref:…"). Same account, same amount,
+// dates within 3 days and every word of the short label in the full one: it is the same operation.
+function isBankTwin(short, full) {
+  const a = String(short.bankRef || ""), b = String(full.bankRef || "");
+  const i = a.indexOf(":h:"), j = b.indexOf(":ref:");
+  if (i < 0 || j < 0 || a.slice(0, i) !== b.slice(0, j)) return false;
+  if (Math.abs((Number(short.amount) || 0) - (Number(full.amount) || 0)) >= 0.005) return false;
+  const d1 = dateToDayNumber(short.date || ""), d2 = dateToDayNumber(full.date || "");
+  if (d1 === null || d2 === null || Math.abs(d1 - d2) > 3) return false;
+  const fw = new Set(normText(full.label).split(" "));
+  const sw = normText(short.label).split(" ").filter(Boolean);
+  return sw.length > 0 && sw.every((w) => fw.has(w));
+}
+// Removes the short copy of such an operation already in a budget (each full line removes at most
+// one). A category chosen by hand on the short copy moves to the full line if it has none of its own.
+function dropBankTwins(txsByMonth) {
+  const fulls = Object.values(txsByMonth || {}).flat().filter((x) => x && String(x.bankRef || "").includes(":ref:"));
+  if (!fulls.length) return txsByMonth;
+  const used = new Set(), drop = new Map();
+  for (const list of Object.values(txsByMonth || {})) for (const x of list || []) {
+    if (!String(x.bankRef || "").includes(":h:")) continue;
+    const f = fulls.find((y) => !used.has(y) && isBankTwin(x, y));
+    if (f) { used.add(f); drop.set(x.id, f); }
+  }
+  if (!drop.size) return txsByMonth;
+  const keep = new Map();
+  for (const [hid, f] of drop) {
+    const h = Object.values(txsByMonth).flat().find((x) => x.id === hid);
+    if (h && h.categorySource === "manual" && f.categorySource !== "manual") keep.set(f.id, { categoryId: h.categoryId, categorySource: "manual" });
+  }
+  const out = {};
+  for (const [m, list] of Object.entries(txsByMonth)) out[m] = (list || []).filter((x) => !drop.has(x.id)).map((x) => keep.has(x.id) ? { ...x, ...keep.get(x.id) } : x);
+  return out;
+}
+
 // ---------- Account holders ----------
 // The names on the connected bank accounts ("MME DUPONT MARTIN A", "M MARTIN PAUL")
 // recognise transfers between your own accounts, whatever name you gave yourself in the app.
@@ -2986,7 +3023,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
   }, [space.kind, memberDocsReady, memberDocs, savingsAccounts, holders, memberLineIndex]);
   useEffect(() => {
     if (!loaded) return;
-    let next = detectSavings(transactions, rawCategories, savingsCtx);
+    let next = detectSavings(dropBankTwins(transactions), rawCategories, savingsCtx);
     const sp = specialCategories(rawCategories);
     next = fillInternalTransfers(next, rawCategories, isInternalTransfer,
       (x) => (space.kind === "household" && Number(x.amount) < 0 ? sp.salaire?.id : sp.transfer?.id) || "");
@@ -3463,7 +3500,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
     const pool = [];
     for (const list of ownTxs ? [ownTxs] : months.map((m) => transactions[m.id] || [])) {
       for (const tx of list) {
-        pool.push({ sig: tx.importSig || signatureOf(tx), amount: Number(tx.amount) || 0, key: merchantKey(tx.label), day: dateToDayNumber(tx.date), bankRef: tx.bankRef || "", claimed: false });
+        pool.push({ sig: tx.importSig || signatureOf(tx), amount: Number(tx.amount) || 0, key: merchantKey(tx.label), day: dateToDayNumber(tx.date), bankRef: tx.bankRef || "", label: tx.label, date: tx.date, claimed: false });
       }
     }
     const claimExact = (sig) => {
@@ -3491,6 +3528,9 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
     const history = buildHistoryIndex();
 
     for (const c of candidates) c.duplicate = !!(c.bankRef && knownRefs.has(c.bankRef));
+    // The same operation sent twice by the bank (see isBankTwin): keep one line only.
+    for (const c of candidates) if (!c.duplicate && c.bankRef && (pool.some((p) => isBankTwin(p, c) || isBankTwin(c, p))
+      || candidates.some((o) => o !== c && !o.duplicate && isBankTwin(c, o)))) c.duplicate = true;
     for (const c of candidates) if (!c.duplicate) c.duplicate = claimExact(signatureOf(c));
     for (const c of candidates) if (!c.duplicate) c.duplicate = claimFuzzy(c);
     for (const c of candidates) if (!c.duplicate && c.bankRef) c.duplicate = claimSameAmount(c);
