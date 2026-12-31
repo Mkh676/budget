@@ -2702,6 +2702,8 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
   const [rawCategories, setCategories] = useState([]); // as saved
   // As shown: standard categories still carrying their default name follow the chosen language.
   const categories = rawCategories.map((c) => ({ ...c, name: categoryLabel(c) }));
+  // For the lists where one picks a category: A→Z (the budget keeps its own order).
+  const pickCategories = [...categories].sort((a, b) => a.name.localeCompare(b.name, LANG, { sensitivity: "base", numeric: true }));
   const [months, setMonths] = useState([]);
   const [income, setIncome] = useState({});
   const [savings, setSavings] = useState({});
@@ -4955,7 +4957,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
             };
             const catSelect = (onPick, label) => (
               <select className="tx-select" aria-label={label} value={vacCat.id} onChange={(e) => onPick(e.target.value)}>
-                {categories.map((c) => (<option key={c.id} value={c.id}>{c.id === vacCat.id ? c.name : "→ " + c.name}</option>))}
+                {pickCategories.map((c) => (<option key={c.id} value={c.id}>{c.id === vacCat.id ? c.name : "→ " + c.name}</option>))}
               </select>
             );
             const chip = (value, label, n) => (
@@ -5111,7 +5113,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
                           <label className="tx-field tx-f-cat"><span>{t("Catégorie")}</span>
                             <select value={tx.categoryId} onChange={(e) => updateTripTxCategory(trip, tx.id, e.target.value)}>
                               <option value="">{t("— Non catégorisé —")}</option>
-                              {categories.map((c) => (<option key={c.id} value={c.id}>{c.name}</option>))}
+                              {pickCategories.map((c) => (<option key={c.id} value={c.id}>{c.name}</option>))}
                               <option value="__new__">{t("+ Nouvelle catégorie…")}</option>
                             </select></label>
                           <div className="tx-edit-actions">
@@ -5127,7 +5129,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
                             <label className="tx-field tx-f-cat"><span>{t("Catégorie")}</span>
                               <select value={tx.categoryId} onChange={(e) => updateTransactionCategory(tx._m, tx.id, e.target.value)}>
                                 <option value="">{t("— Non catégorisé —")}</option>
-                                {categories.map((c) => (<option key={c.id} value={c.id}>{c.name}</option>))}
+                                {pickCategories.map((c) => (<option key={c.id} value={c.id}>{c.name}</option>))}
                                 <option value="__new__">{t("+ Nouvelle catégorie…")}</option>
                               </select></label>
                           ) : (
@@ -5700,7 +5702,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
                   <input type="number" value={f.amount} onChange={(e) => updateRecurringFee(f.id, "amount", parseFloat(e.target.value) || 0)} />
                   <select value={f.categoryId} onChange={(e) => updateRecurringFee(f.id, "categoryId", e.target.value)} style={{ fontFamily: "var(--font-mono)", fontSize: 12, padding: 4, border: "1px solid var(--rule)", borderRadius: 3, background: "var(--paper)", color: "var(--ink)" }}>
                     <option value="">{t("— Catégorie —")}</option>
-                    {categories.map((c) => (<option key={c.id} value={c.id}>{c.name}</option>))}
+                    {pickCategories.map((c) => (<option key={c.id} value={c.id}>{c.name}</option>))}
                   </select>
                   <div style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 12, color: "var(--ink-soft)" }}>
                     {t("le")}
@@ -5868,7 +5870,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
                           <select className={"tx-catsel" + (!cat ? " empty" : "")} aria-label={t("Catégorie de « {tx} »", { tx: prettyTxLabel(tx.label) })} value={cat ? tx.categoryId : ""}
                             onChange={(e) => updateTransactionCategory(txListId, tx.id, e.target.value)}>
                             <option value="">{t("Choisir…")}</option>
-                            {categories.map((c) => (<option key={c.id} value={c.id}>{c.name}</option>))}
+                            {pickCategories.map((c) => (<option key={c.id} value={c.id}>{c.name}</option>))}
                             <option value="__new__">{t("+ Nouvelle catégorie…")}</option>
                           </select>
                         )}
@@ -5900,7 +5902,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
                           <span>{t("Catégorie")}</span>
                           <select value={tx.categoryId} onChange={(e) => updateTransactionCategory(txListId, tx.id, e.target.value)}>
                             <option value="">{t("— Non catégorisé —")}</option>
-                            {categories.map((c) => (<option key={c.id} value={c.id}>{c.name}</option>))}
+                            {pickCategories.map((c) => (<option key={c.id} value={c.id}>{c.name}</option>))}
                             <option value="__new__">{t("+ Nouvelle catégorie…")}</option>
                           </select>
                         </label>
@@ -5968,7 +5970,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
                     {counts.rec > 0 && chip("__rec__", t("Récurrentes"), counts.rec)}
                     <select className={"tx-select" + (isCatFilter ? " active" : "")} aria-label={t("Filtrer par catégorie")} value={isCatFilter ? txCatFilter : ""} onChange={(e) => setTxCatFilter(e.target.value)}>
                       <option value="">{t("Catégorie…")}</option>
-                      {categories.map((c) => (<option key={c.id} value={c.id}>{c.name}</option>))}
+                      {pickCategories.map((c) => (<option key={c.id} value={c.id}>{c.name}</option>))}
                     </select>
                     <select className="tx-select" aria-label={t("Trier")} value={txSort} onChange={(e) => setTxSort(e.target.value)}>
                       <option value="default">{t("Tri : date (récent)")}</option>
@@ -6011,7 +6013,7 @@ function BudgetTracker({ household, onLogout, onRename, lang, onLang, space, spa
                         <select className="tx-select" aria-label={t("Mettre dans la catégorie")} value="" disabled={!ids.length}
                           onChange={(e) => { if (e.target.value) { bulkCategorize(txListId, ids, e.target.value); setSelectedTx({}); } }}>
                           <option value="">{t("Mettre dans la catégorie…")}</option>
-                          {categories.map((c) => (<option key={c.id} value={c.id}>{c.name}</option>))}
+                          {pickCategories.map((c) => (<option key={c.id} value={c.id}>{c.name}</option>))}
                           <option value="__new__">{t("+ Nouvelle catégorie…")}</option>
                         </select>
                         {transferCat && (space.kind !== "household" || epargneCat) && (
